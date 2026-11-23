@@ -29,7 +29,7 @@ const pluriel = (n, mot) => (Math.abs(n) > 1 && !/[sxz]$/i.test(mot) ? `${mot}s`
 const enUnites = (base, ligne) => {
   const qb = Number(ligne.quantite_base) || 1;
   const total = Math.round(Math.abs(Number(base) || 0) * 1000) / 1000;
-  const grande = ligne.nom_unite_vente || "Unité";
+  const grande = ligne.nom_unite_vente || ligne.unite_nom || "Unité";
   if (qb <= 1) return `${total} ${pluriel(total, grande)}`;
   const petite = ligne.unite_nom || "pièce";
   const n = Math.floor(total / qb + 1e-9);
@@ -325,7 +325,7 @@ const Receptions = () => {
             produit_nom: l.produit_nom || 'Produit inconnu',
             produit_reference: l.reference || '',
             id_unite_vente: l.id_unite_vente || null,
-            nom_unite_vente: l.nom_unite_vente || l.unite_vente_nom || 'Unité',
+            nom_unite_vente: l.nom_unite_vente || l.unite_vente_nom || l.unite_nom || 'Unité',
             quantite_base: qteBase,
 
             // reste à recevoir (utilisé dans l'UI)
@@ -674,7 +674,7 @@ const Receptions = () => {
               : { id_produit: l.id_produit }),
             id_ligne_achat: l.id_ligne_achat || null,
             id_unite_vente: l.id_unite_vente || null,
-            nom_unite_vente: l.nom_unite_vente || 'Unité',
+            nom_unite_vente: l.nom_unite_vente || l.unite_nom || 'Unité',
             quantite_base: qteBase,
             quantite_totale_base: quantiteTotaleBase,
             quantite_commandee: l.quantite_commandee || 0,
@@ -1087,7 +1087,7 @@ const Receptions = () => {
             <tbody>
               {formData.lignes.map((ligne, index) => {
                 const estValide = ligne.valide === true;
-                const uniteLabel = ligne.nom_unite_vente || 'Unité';
+                const uniteLabel = ligne.nom_unite_vente || ligne.unite_nom || 'Unité';
 
                 return (
                   <tr key={index} className={estValide ? 'is-valid' : 'is-invalid'}>
@@ -1673,7 +1673,7 @@ const Receptions = () => {
                             const prixUV = ligne.prix_achat_unite_vente !== null
                               ? parseFloat(ligne.prix_achat_unite_vente) : null;
                             const ecart = parseFloat(ligne.ecart) || 0;
-                            const uniteLabel = ligne.nom_unite_vente || 'Unité';
+                            const uniteLabel = ligne.nom_unite_vente || ligne.unite_nom || 'Unité';
 
                             return (
                               <tr key={index}>

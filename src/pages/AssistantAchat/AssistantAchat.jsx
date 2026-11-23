@@ -568,7 +568,7 @@ const AssistantAchat = () => {
                             ? { id_produit_entrepot: p.id_produit_entrepot || p.id_produit }
                             : { id_produit: p.id_produit }),
                         id_unite_vente: s.id_unite_vente || null,
-                        nom_unite_vente: s.nom_unite_vente || 'Unité',
+                        nom_unite_vente: s.nom_unite_vente || s.unite_base_nom || 'Unité',
                         quantite_base: qteBase,
                         quantite: qteUV,
                         quantite_totale_base: qteTotaleBase,
@@ -1105,7 +1105,7 @@ const AssistantAchat = () => {
                                                                             {formatMontant(s.quantite_uv * prixUnitaire)}
                                                                         </span>
                                                                         <small className="prix-detail">
-                                                                            {formatMontant(prixUnitaire)} / {s.nom_unite_vente || 'unité'}
+                                                                            {formatMontant(prixUnitaire)} / {s.nom_unite_vente || s.unite_base_nom || 'unité'}
                                                                         </small>
                                                                     </>
                                                                 );

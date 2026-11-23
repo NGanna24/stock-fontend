@@ -909,6 +909,11 @@ const Ventes = () => {
 
       const qteBase = parseFloat(selectedUnite.quantite_base) || 1;
       const unitesNecessaires = qte * qteBase;
+      // Nom de l'unité de base du produit (Pièce, Litre…), au pluriel si besoin
+      const ub = (n) => {
+        const nom = (selectedProduit.unite_nom || "unité").toLowerCase();
+        return Math.abs(n) > 1 && !/[sxz]$/.test(nom) ? `${nom}s` : nom;
+      };
 
       const dejaReserve = formData.lignes
         .filter((l) => l.id_produit === selectedProduit.id_produit)
@@ -919,15 +924,15 @@ const Ventes = () => {
         const maxConditionnements = Math.max(0, Math.floor(stockRestant / qteBase));
         showAlert(
           "Stock insuffisant",
-          `Vous demandez ${quantite} ${selectedUnite.nom}(s) = ${unitesNecessaires} unité(s) de base.`,
+          `Vous demandez ${quantite} ${selectedUnite.nom}(s) = ${unitesNecessaires} ${ub(unitesNecessaires)}.`,
           "danger",
           <>
             <div className="detail-section">
               <span className="detail-label">Stock disponible</span>
               <ul>
-                <li>Stock total : <strong>{stockDisponible} unité(s)</strong></li>
-                <li>Déjà au panier : <strong>{dejaReserve} unité(s)</strong></li>
-                <li>Restant : <strong>{stockRestant} unité(s)</strong></li>
+                <li>Stock total : <strong>{stockDisponible} {ub(stockDisponible)}</strong></li>
+                <li>Déjà au panier : <strong>{dejaReserve} {ub(dejaReserve)}</strong></li>
+                <li>Restant : <strong>{stockRestant} {ub(stockRestant)}</strong></li>
               </ul>
             </div>
             <div className="detail-section">
@@ -2315,7 +2320,7 @@ const renderListView = () => (
                 <p id="vt-add-hint" className="vt-add-hint" aria-live="polite">
                   {composerReady && quantite && !isNaN(toNum(quantite)) && !isNaN(toNum(prixVente))
                     ? `Sous-total ${formatMontant(toNum(quantite) * toNum(prixVente))}${
-                        selectedUnite.quantite_base > 1 ? `, soit ${calculerUnitesBase()} unité(s) de base` : ""
+                        selectedUnite.quantite_base > 1 ? `, soit ${calculerUnitesBase()} ${(selectedProduit?.unite_nom || "unité").toLowerCase()}(s)` : ""
                       }${!peutModifierPrix ? " · prix du catalogue" : ""}`
                     : !peutModifierPrix
                       ? "Prix du catalogue appliqué : votre rôle ne permet pas de le modifier"
@@ -2551,7 +2556,7 @@ const renderListView = () => (
                     <tr key={index}>
                       <td>{ligne.produit_nom}</td>
                       <td>
-                        {ligne.nom_unite_vente || "Unité"}
+                        {ligne.nom_unite_vente || ligne.unite_nom || "Unité"}
                         {ligne.quantite_base > 1 && ` (${ligne.quantite_base})`}
                       </td>
                       <td className="vt-td-right vt-num">{ligne.quantite}</td>
@@ -2722,7 +2727,7 @@ const renderListView = () => (
                             {ligne.marque_nom && <span className="vt-muted"> {ligne.marque_nom}</span>}
                           </td>
                           <td>
-                            {ligne.nom_unite_vente || "Unité"}
+                            {ligne.nom_unite_vente || ligne.unite_nom || "Unité"}
                             {ligne.quantite_base > 1 && ` (${ligne.quantite_base})`}
                           </td>
                           <td className="vt-td-right vt-num">{ligne.quantite}</td>

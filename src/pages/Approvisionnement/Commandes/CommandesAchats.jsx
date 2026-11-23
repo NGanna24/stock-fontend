@@ -734,7 +734,7 @@ const CommandesAchat = () => {
         lignes: (c.lignes || []).map((l) => ({
           id_produit: l.id_produit_entrepot ? l.id_produit_entrepot : (c.destination === "entrepot" ? -l.id_produit : l.id_produit),
           id_unite_vente: l.id_unite_vente,
-          nom_unite_vente: l.nom_unite_vente || "Unité",
+          nom_unite_vente: l.nom_unite_vente || l.unite_nom || "Unité",
           quantite_base: parseFloat(l.quantite_base) || 1,
           quantite_totale_base: parseFloat(l.quantite_totale_base) || parseFloat(l.quantite),
           quantite: parseFloat(l.quantite) || 0,
@@ -1650,7 +1650,7 @@ const toggleSelect = (id) =>
                                                         <td>
                                                             <span className="ca-unit">
                                                                 <Box size={12} />
-                                                                {l.nom_unite_vente || "Unité"}
+                                                                {l.nom_unite_vente || l.unite_nom || "Unité"}
                                                                 {l.quantite_base > 1 && <small>({l.quantite_base})</small>}
                                                             </span>
                                                         </td>

@@ -445,7 +445,7 @@ const RetourClientPDF = ({ data }) => {
                   </View>
                   
                   <Text style={[styles.tableCell, styles.colQte]}>
-                    {ligne.quantite} {ligne.unite_symbole || ''}
+                    {ligne.quantite} {ligne.nom_unite_vente || ligne.unite_nom || ligne.unite_symbole || ''}
                   </Text>
                   
                   <Text style={[styles.tableCell, styles.colPrix]}>

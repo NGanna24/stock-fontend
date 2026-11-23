@@ -270,7 +270,7 @@ const RetoursClients = () => {
 
         // Unité d'origine (celle de la vente)
         id_unite_vente_origine: l.id_unite_vente,
-        nom_unite_vente_origine: l.nom_unite_vente || 'Unité',
+        nom_unite_vente_origine: l.nom_unite_vente || l.unite_nom || 'Unité',
         quantite_base_origine: parseFloat(l.quantite_base) || 1,
         quantite_origine: parseFloat(l.quantite) || 0,
         prix_vente_origine: parseFloat(l.prix_vente) || 0,

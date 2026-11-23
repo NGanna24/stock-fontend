@@ -308,7 +308,7 @@ export async function creerVente(data) {
       produit_nom: l.produit_nom,
       modele_nom: l.modele_nom || '',
       id_unite_vente: l.id_unite_vente || null,
-      nom_unite_vente: l.nom_unite_vente || 'Unité',
+      nom_unite_vente: l.nom_unite_vente || l.unite_nom || 'Unité',
       quantite_base: Number(l.quantite_base) || 1,
       quantite: Number(l.quantite),
       quantite_totale_base: Number(l.quantite_totale_base) || Number(l.quantite) * (Number(l.quantite_base) || 1),

@@ -319,7 +319,7 @@ const RapportVentes = () => {
                                                 <td className="vt-muted">{i + 1}</td>
                                                 <td>
                                                     <div className="vt-cell-main vt-cell-main--plain">{l.produit}</div>
-                                                    <div className="vt-cell-sub">{l.numero_commande} · {dateFR(l.date_commande)} · {l.quantite} {l.nom_unite_vente || "unité"}</div>
+                                                    <div className="vt-cell-sub">{l.numero_commande} · {dateFR(l.date_commande)} · {l.quantite} {l.nom_unite_vente || l.unite_nom || "unité"}</div>
                                                 </td>
                                                 <td className="rp-hide">{l.vendeur}</td>
                                                 <td className="vt-td-right vt-num">{fcfa(l.prix_catalogue)}</td>

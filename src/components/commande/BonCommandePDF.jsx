@@ -606,7 +606,7 @@ const BonCommandePDF = ({ data }) => {
                                 ? qte * prix * (1 - remise / 100)
                                 : null;
 
-                            const nomUnite = ligne.nom_unite_vente || ligne.unite_symbole || 'Unité';
+                            const nomUnite = ligne.nom_unite_vente || ligne.unite_nom || ligne.unite_symbole || 'Unité';
                             const qteBase = parseFloat(ligne.quantite_base || 1);
                             const numero = String(index + 1).padStart(2, '0');
 

@@ -612,7 +612,7 @@ const RetourPDF = ({ data }) => {
                                 ? qte * prix * (1 - remise / 100)
                                 : null;
 
-                            const nomUnite = ligne.unite_symbole || 'Unité';
+                            const nomUnite = ligne.unite_nom || ligne.unite_symbole || 'Unité';
                             const numero = String(index + 1).padStart(2, '0');
                             const motif = getMotifLabel(ligne.motif_retour || motif_retour);
 

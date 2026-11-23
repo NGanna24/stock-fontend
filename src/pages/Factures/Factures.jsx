@@ -97,7 +97,7 @@ const mapLignes = (lignes) =>
     return {
       ...l,
       produit_nom: l.produit_nom || "-",
-      nom_unite_vente: l.nom_unite_vente || l.unite_vente_nom || "Unité",
+      nom_unite_vente: l.nom_unite_vente || l.unite_vente_nom || l.unite_nom || "Unité",
       unite_symbole: l.unite_symbole || l.nom_unite_vente || "",
       quantite_base: parseFloat(l.quantite_base) || 1,
       quantite_totale_base: parseFloat(l.quantite_totale_base) || qte * (parseFloat(l.quantite_base) || 1),
