@@ -175,3 +175,10 @@
   .imp-foot .pr-btn { flex: 0 0 auto; }
   .imp-foot-info { min-width: 0; flex: 0 0 auto; text-align: center; }
 }
+
+/* ---------- Mise à jour des produits déjà présents ---------- */
+.imp-case { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; font-size: 13.5px; color: var(--ink); }
+.imp-case input { margin-top: 3px; width: 16px; height: 16px; accent-color: var(--ink); flex: none; }
+.imp-case small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--steel); }
+.imp-etat--maj { background: var(--paper-2); color: var(--ink); }
+.imp-etat--doublon { background: var(--paper-2); color: var(--steel); }

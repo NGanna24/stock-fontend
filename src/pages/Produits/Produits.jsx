@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import {
   Plus, Search, Edit, Trash2, ChevronLeft, ChevronRight, Download, X, Grid, List,
   RefreshCw, Package, Save, AlertCircle, CheckCircle, Box, Tag, Filter, Building,
-  Eye, MoreVertical, Layers, AlertTriangle, Info, Check, MapPin, Banknote,
+  Eye, MoreVertical, Layers, AlertTriangle, Info, Check, MapPin, Banknote, FileSpreadsheet,
 } from "lucide-react"; 
 import ProduitService from "../../services/produitService";
 import UniteVenteService from "../../services/uniteVenteService";
@@ -19,6 +19,7 @@ import StockSelector from "../../components/StockSelector/StockSelector";
 import StockInputWithSelector from "../../components/StockSelector/StockInputWithSelector";
 import ConfirmModal from "../../components/ConfirmModal/ConfirmModal";
 import ChoixEmplacement from "../../components/Emplacement/ChoixEmplacement";
+import ImportProduits from "./ImportProduits";
 import "./Produits.css";
 import { useDisableNumberScroll } from "../../hooks/useDisableNumberScroll";
 import { peutFaire } from '../../config/rolePermissions';
@@ -51,6 +52,7 @@ const formatDate = (date) => {
 };
 
 const isLow = (p) => num(p.quantite_stock) > 0 && num(p.quantite_stock) <= num(p.quantite_minimale);
+const sansPrixComplet = (p) => !(num(p.prix_vente) > 0) || !(num(p.prix_achat) > 0);
 
 // ton : ok | low | out
 const getTone = (p) => (p.statut === "rupture" ? "out" : isLow(p) ? "low" : "ok");
@@ -157,6 +159,9 @@ const Produits = () => {
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [appliedFilters, setAppliedFilters] = useState(INITIAL_FILTERS);
   const [onlyLow, setOnlyLow] = useState(false);
+  // Produits sans prix d'achat ou sans prix de vente (souvent arrivés par l'import Excel)
+  const [onlySansPrix, setOnlySansPrix] = useState(false);
+  const [showImport, setShowImport] = useState(false);
   const [menu, setMenu] = useState(null);
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
@@ -196,7 +201,7 @@ const Produits = () => {
     return () => clearTimeout(t);
   }, [filters]);
 
-  useEffect(() => { setCurrentPage(1); }, [debouncedSearch, appliedFilters, onlyLow]);
+  useEffect(() => { setCurrentPage(1); }, [debouncedSearch, appliedFilters, onlyLow, onlySansPrix]);
 
   /* ---------- Chargement ---------- */
   const loadProduits = useCallback(async () => {
@@ -249,8 +254,8 @@ const Produits = () => {
     if (isAuthenticated && token) loadProduits();
   }, [isAuthenticated, token, loadProduits]);
 
-  useEffect(() => {
-    if (!(isAuthenticated && token)) return;
+  // Listes des formulaires (rechargées aussi après un import Excel, qui peut en créer)
+  const chargerReferentiels = useCallback(() => {
     const safe = async (fn, set, label) => {
       try { const r = await fn(token); if (r.success) set(r.data || []); }
       catch (err) { console.error(`❌ ${label}:`, err); }
@@ -260,7 +265,12 @@ const Produits = () => {
     safe(ModeleService.getAllModeles, setModeles, "LoadModeles");
     safe(UniteService.getAllUnites, setUnites, "LoadUnites");
     safe(FournisseurService.getActiveFournisseurs, setFournisseurs, "LoadFournisseurs");
-  }, [isAuthenticated, token]);
+  }, [token]);
+
+  useEffect(() => {
+    if (!(isAuthenticated && token)) return;
+    chargerReferentiels();
+  }, [isAuthenticated, token, chargerReferentiels]);
 
   /* ---------- Menu d'actions ---------- */
   useEffect(() => {
@@ -304,12 +314,15 @@ const Produits = () => {
     const faible = allProduits.filter((p) => p.statut !== "rupture" && isLow(p)).length;
     const valeur = allProduits.reduce((s, p) => s + num(p.quantite_stock) * num(p.prix_achat), 0);
     const enStock = allProduits.filter((p) => p.statut !== "rupture").length;
-    return { total, disponibles, rupture, faible, valeur, taux: total ? Math.round((enStock / total) * 100) : 0 };
+    const sansPrix = allProduits.filter(sansPrixComplet).length;
+    return { total, disponibles, rupture, faible, sansPrix, valeur, taux: total ? Math.round((enStock / total) * 100) : 0 };
   }, [allProduits]);
 
   const visible = useMemo(
-    () => (onlyLow ? produits.filter((p) => p.statut !== "rupture" && isLow(p)) : produits),
-    [produits, onlyLow]
+    () => (onlyLow
+      ? produits.filter((p) => p.statut !== "rupture" && isLow(p))
+      : onlySansPrix ? produits.filter(sansPrixComplet) : produits),
+    [produits, onlyLow, onlySansPrix]
   );
 
   const totalPages = Math.max(1, Math.ceil(visible.length / ITEMS_PER_PAGE));
@@ -318,8 +331,8 @@ const Produits = () => {
   const currentItems = visible.slice(firstIdx, firstIdx + ITEMS_PER_PAGE);
 
   const activeFiltersCount = useMemo(
-    () => Object.values(filters).filter((v) => v !== "").length + (onlyLow ? 1 : 0),
-    [filters, onlyLow]
+    () => Object.values(filters).filter((v) => v !== "").length + (onlyLow ? 1 : 0) + (onlySansPrix ? 1 : 0),
+    [filters, onlyLow, onlySansPrix]
   );
   const hasFilters = activeFiltersCount > 0 || searchTerm.trim().length > 0;
 
@@ -328,27 +341,33 @@ const Produits = () => {
     setFilters((prev) => ({ ...prev, [name]: value }));
   };
 
-  const setQuick = (statut, low) => {
+  const setQuick = (statut, low, sansPrix = false) => {
     const next = { ...filters, statut };
     setFilters(next);
     setAppliedFilters(next); // application immédiate, sans attendre le debounce
     setOnlyLow(low);
+    setOnlySansPrix(sansPrix);
   };
 
   const resetFilters = () => {
     setFilters(INITIAL_FILTERS);
     setAppliedFilters(INITIAL_FILTERS);
     setOnlyLow(false);
+    setOnlySansPrix(false);
     setSearchTerm("");
     setDebouncedSearch("");
   };
 
-  const quickKey = onlyLow ? "faible" : filters.statut === "disponible" ? "disponible" : filters.statut === "rupture" ? "rupture" : "";
+  const quickKey = onlySansPrix ? "sansprix" : onlyLow ? "faible" : filters.statut === "disponible" ? "disponible" : filters.statut === "rupture" ? "rupture" : "";
   const stages = [
     { key: "", label: "Tous", count: stats.total, tone: "all", run: () => setQuick("", false) },
     { key: "disponible", label: "Disponibles", count: stats.disponibles, tone: "ok", run: () => setQuick("disponible", false) },
     { key: "faible", label: "Stock faible", count: stats.faible, tone: "low", run: () => setQuick("", true) },
     { key: "rupture", label: "En rupture", count: stats.rupture, tone: "out", run: () => setQuick("rupture", false) },
+    // Visible seulement s'il y en a : produits à qui il manque un prix
+    ...(stats.sansPrix > 0 || onlySansPrix
+      ? [{ key: "sansprix", label: "Prix à compléter", count: stats.sansPrix, tone: "low", run: () => setQuick("", false, true) }]
+      : []),
   ];
 
   /* ============================================================
@@ -672,7 +691,8 @@ const Produits = () => {
       ) : (
         <>
           <h3>Votre catalogue est vide</h3>
-          <p>Ajoutez votre première pièce pour commencer à suivre le stock.</p>
+          <p>Ajoutez votre première pièce pour commencer à suivre le stock, ou importez toute votre fiche Excel d'un coup.</p>
+          {canManage && <button className="pr-btn pr-btn--ghost" onClick={() => setShowImport(true)}><FileSpreadsheet size={17} /> Importer Excel</button>}
           {canManage && <button className="pr-btn pr-btn--signal" onClick={handleAdd}><Plus size={17} /> Nouveau produit</button>}
         </>
       )}
@@ -831,6 +851,7 @@ const renderTable = () => (
             <RefreshCw size={17} className={loading ? "pr-spin" : ""} />
           </button>
           <button className="pr-btn pr-btn--ghost" onClick={handleExport}><Download size={17} /> Exporter</button>
+          {canManage && <button className="pr-btn pr-btn--ghost" onClick={() => setShowImport(true)}><FileSpreadsheet size={17} /> Importer Excel</button>}
           {canManage && <button className="pr-btn pr-btn--signal" onClick={handleAdd}><Plus size={18} /> Nouveau produit</button>}
         </div>
       </header>
@@ -1343,6 +1364,20 @@ const renderTable = () => (
             </footer>
           </div>
         </div>
+      )}
+
+      {showImport && (
+        <ImportProduits
+          token={token}
+          fournisseurs={fournisseurs}
+          unites={unites}
+          categories={categories}
+          onClose={() => setShowImport(false)}
+          onImported={() => {
+            reload();
+            chargerReferentiels();
+          }}
+        />
       )}
 
       <ConfirmModal

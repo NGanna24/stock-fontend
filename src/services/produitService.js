@@ -435,6 +435,85 @@ class ProduitService {
     }
 
     /**
+     * Import Excel : télécharger la fiche produits à remplir
+     */
+    static async telechargerModeleImport(token) {
+        try {
+            const response = await axios.get(API_URL.PRODUIT.IMPORT_MODELE, {
+                headers: { 'Authorization': `Bearer ${token}` },
+                responseType: 'blob',
+            });
+            const url = URL.createObjectURL(response.data);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'fiche-produits-miyo.xlsx';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
+        } catch (error) {
+            console.error('❌ TelechargerModeleImport error:', error);
+            throw await this.handleErreurFichier(error);
+        }
+    }
+
+    /**
+     * Import Excel : lire et vérifier le fichier (rien n'est enregistré)
+     * @param {{ mettre_a_jour?: boolean }} options
+     */
+    static async apercuImport(token, fichier, options = {}) {
+        try {
+            const corps = new FormData();
+            corps.append('fichier', fichier);
+            if (options.mettre_a_jour) corps.append('mettre_a_jour', 'true');
+            const response = await axios.post(API_URL.PRODUIT.IMPORT_APERCU, corps, {
+                headers: { 'Authorization': `Bearer ${token}` },
+            });
+            return response.data;
+        } catch (error) {
+            console.error('❌ ApercuImport error:', error);
+            throw this.handleError(error);
+        }
+    }
+
+    /**
+     * Import Excel : créer les produits (et compléter ceux déjà présents si demandé)
+     * @param {{ id_fournisseur?, id_unite?, id_categorie?, categorie_nom?, mettre_a_jour?: boolean }} options
+     */
+    static async importerProduits(token, fichier, options = {}) {
+        try {
+            const corps = new FormData();
+            corps.append('fichier', fichier);
+            for (const [cle, valeur] of Object.entries(options)) {
+                if (valeur === undefined || valeur === null || valeur === '' || valeur === false) continue;
+                corps.append(cle, String(valeur));
+            }
+            const response = await axios.post(API_URL.PRODUIT.IMPORT, corps, {
+                headers: { 'Authorization': `Bearer ${token}` },
+                timeout: 120000,
+            });
+            return response.data;
+        } catch (error) {
+            console.error('❌ ImporterProduits error:', error);
+            throw this.handleError(error);
+        }
+    }
+
+    /** Erreur renvoyée en JSON alors qu'on attendait un fichier (Blob) */
+    static async handleErreurFichier(error) {
+        const data = error.response?.data;
+        if (data instanceof Blob) {
+            try {
+                const json = JSON.parse(await data.text());
+                return new Error(json.message || 'Téléchargement impossible.');
+            } catch {
+                return new Error('Téléchargement impossible.');
+            }
+        }
+        return this.handleError(error);
+    }
+
+    /**
      * Gestion des erreurs
      */
     static handleError(error) {
@@ -449,4 +528,4 @@ class ProduitService {
     }
 }
 
-export default ProduitService;
+export default ProduitService;

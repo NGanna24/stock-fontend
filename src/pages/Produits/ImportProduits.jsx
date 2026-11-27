@@ -1,6 +1,6 @@
 // pages/Produits/ImportProduits.jsx
 // Import de produits depuis un fichier Excel, en 3 temps :
-//   1. choisir le fournisseur, l'unité de base et le fichier
+//   1. choisir le fournisseur, l'unité de base, la catégorie (par défaut « Pièce ») et le fichier
 //   2. Miyo vérifie chaque ligne et montre les problèmes (rien n'est encore enregistré)
 //   3. on confirme : tous les produits valides sont créés d'un coup
 // Affiché dans la page Produits (hérite de ses variables et de ses boutons « pr- »).
@@ -15,17 +15,23 @@ import "./ImportProduits.css";
 const normaliser = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
 const fcfa = (v) => (Number(v) > 0 ? `${Math.round(Number(v)).toLocaleString("fr-FR")} F` : "—");
 const PAR_PAGE = 150;
+const CATEGORIE_DEFAUT = "Pièce";
+const NOUVELLE_PIECE = "__nouvelle_piece";
 
 const ETATS = {
   pret: { libelle: "Prêt", icone: Check },
   attention: { libelle: "À vérifier", icone: AlertTriangle },
   erreur: { libelle: "Erreur", icone: AlertCircle },
   existe: { libelle: "Déjà présent", icone: Copy },
+  maj: { libelle: "Mise à jour", icone: RefreshCw },
+  doublon: { libelle: "Doublon ignoré", icone: Copy },
 };
 
-export default function ImportProduits({ token, fournisseurs = [], unites = [], onClose, onImported }) {
+export default function ImportProduits({ token, fournisseurs = [], unites = [], categories = [], onClose, onImported }) {
   const [idFournisseur, setIdFournisseur] = useState("");
   const [idUnite, setIdUnite] = useState("");
+  const [idCategorie, setIdCategorie] = useState("");
+  const [mettreAJour, setMettreAJour] = useState(false);
   const [fichier, setFichier] = useState(null);
   const [apercu, setApercu] = useState(null);
   const [filtre, setFiltre] = useState("tout");
@@ -42,6 +48,20 @@ export default function ImportProduits({ token, fournisseurs = [], unites = [], 
     const piece = unites.find((u) => normaliser(u.nom).startsWith("piece"));
     if (piece) setIdUnite(String(piece.id_unite));
   }, [unites, idUnite]);
+
+  // Catégorie par défaut : « Pièce ». Si elle n'existe pas encore, elle sera créée à l'import.
+  const pieceExistante = useMemo(
+    () => categories.find((c) => ["piece", "pieces"].includes(normaliser(c.nom))),
+    [categories]
+  );
+  const optionsCategories = useMemo(
+    () => (pieceExistante ? categories : [{ id_categorie: NOUVELLE_PIECE, nom: `${CATEGORIE_DEFAUT} (sera créée)` }, ...categories]),
+    [categories, pieceExistante]
+  );
+  useEffect(() => {
+    if (idCategorie) return;
+    setIdCategorie(pieceExistante ? String(pieceExistante.id_categorie) : NOUVELLE_PIECE);
+  }, [pieceExistante, idCategorie]);
 
   // Échap pour fermer (sauf pendant l'import)
   useEffect(() => {
@@ -73,12 +93,12 @@ export default function ImportProduits({ token, fournisseurs = [], unites = [], 
     }
   };
 
-  const verifier = async () => {
+  const verifier = async (maj = mettreAJour) => {
     if (!fichier) return;
     setEtape("verif");
     setErreur("");
     try {
-      const r = await ProduitService.apercuImport(token, fichier);
+      const r = await ProduitService.apercuImport(token, fichier, { mettre_a_jour: maj });
       setApercu(r.data);
       setFiltre(r.data.resume.erreur ? "erreur" : "tout");
       setLimite(PAR_PAGE);
@@ -96,7 +116,12 @@ export default function ImportProduits({ token, fournisseurs = [], unites = [], 
     setEtape("import");
     setErreur("");
     try {
-      const r = await ProduitService.importerProduits(token, fichier, { id_fournisseur: idFournisseur, id_unite: idUnite });
+      const r = await ProduitService.importerProduits(token, fichier, {
+        id_fournisseur: idFournisseur,
+        id_unite: idUnite,
+        ...(idCategorie === NOUVELLE_PIECE ? { categorie_nom: CATEGORIE_DEFAUT } : { id_categorie: idCategorie }),
+        mettre_a_jour: mettreAJour,
+      });
       setResultat(r.data);
       setEtape("fini");
       onImported?.(r);
@@ -122,7 +147,9 @@ export default function ImportProduits({ token, fournisseurs = [], unites = [], 
         { cle: "erreur", libelle: "Erreurs", n: resume.erreur },
         { cle: "attention", libelle: "À vérifier", n: resume.attention },
         { cle: "pret", libelle: "Prêtes", n: resume.pret },
+        { cle: "maj", libelle: "Mises à jour", n: resume.maj || 0 },
         { cle: "existe", libelle: "Déjà présentes", n: resume.existe },
+        { cle: "doublon", libelle: "Doublons ignorés", n: resume.doublon || 0 },
       ].filter((f) => f.cle === "tout" || f.n > 0)
     : [];
 
@@ -144,8 +171,13 @@ export default function ImportProduits({ token, fournisseurs = [], unites = [], 
           {etape === "fini" && resultat ? (
             <div className="imp-fini">
               <span className="imp-fini-mark"><Check size={30} /></span>
-              <h3>{resultat.crees} produit{resultat.crees > 1 ? "s" : ""} importé{resultat.crees > 1 ? "s" : ""}</h3>
+              <h3>
+                {resultat.crees > 0 && `${resultat.crees} produit${resultat.crees > 1 ? "s" : ""} importé${resultat.crees > 1 ? "s" : ""}`}
+                {resultat.crees > 0 && resultat.mis_a_jour > 0 && ", "}
+                {resultat.mis_a_jour > 0 && `${resultat.mis_a_jour} mis à jour`}
+              </h3>
               <ol className="imp-liste">
+                {resultat.stocks_initiaux > 0 && <li>{resultat.stocks_initiaux} stock{resultat.stocks_initiaux > 1 ? "s" : ""} de départ enregistré{resultat.stocks_initiaux > 1 ? "s" : ""} dans les mouvements de stock.</li>}
                 {resultat.unites_vente > 0 && <li>{resultat.unites_vente} prix en carton ou en gros ajouté{resultat.unites_vente > 1 ? "s" : ""}.</li>}
                 {resultat.nouveaux && Object.values(resultat.nouveaux).some((n) => n > 0) && (
                   <li>
@@ -159,7 +191,7 @@ export default function ImportProduits({ token, fournisseurs = [], unites = [], 
                 {resultat.ignores > 0 && <li>{resultat.ignores} ligne{resultat.ignores > 1 ? "s" : ""} non importée{resultat.ignores > 1 ? "s" : ""} (en erreur ou déjà dans la boutique).</li>}
                 {resultat.sans_prix_vente > 0 && (
                   <li className="imp-li-attention">
-                    {resultat.sans_prix_vente} produit{resultat.sans_prix_vente > 1 ? "s" : ""} sans prix de vente : complète-les avant de les vendre.
+                    {resultat.sans_prix_vente} produit{resultat.sans_prix_vente > 1 ? "s" : ""} sans prix de vente : retrouve-les avec le filtre « Prix à compléter » de la page Produits.
                   </li>
                 )}
               </ol>
@@ -196,6 +228,19 @@ export default function ImportProduits({ token, fournisseurs = [], unites = [], 
                   </div>
                   <div className="pr-field">
                     <SelectSearch
+                      options={optionsCategories}
+                      value={idCategorie}
+                      onChange={(e) => setIdCategorie(e.target.value)}
+                      label="Catégorie par défaut"
+                      placeholder="Sélectionner..."
+                      optionLabel="nom"
+                      optionValue="id_categorie"
+                      name="imp_categorie"
+                      disabled={occupe}
+                    />
+                  </div>
+                  <div className="pr-field">
+                    <SelectSearch
                       options={unites}
                       value={idUnite}
                       onChange={(e) => setIdUnite(e.target.value)}
@@ -210,7 +255,23 @@ export default function ImportProduits({ token, fournisseurs = [], unites = [], 
                   </div>
                 </div>
 
-                <p className="imp-aide">Ces deux choix servent seulement aux lignes où la colonne Fournisseur ou Unité est vide.</p>
+                <p className="imp-aide">Ces choix servent seulement aux lignes où la colonne Fournisseur, Catégorie ou Unité est vide.</p>
+                <label className="imp-case">
+                  <input
+                    type="checkbox"
+                    checked={mettreAJour}
+                    disabled={occupe}
+                    onChange={(e) => {
+                      const v = e.target.checked;
+                      setMettreAJour(v);
+                      if (apercu) verifier(v);
+                    }}
+                  />
+                  <span>
+                    <strong>Mettre à jour les produits déjà présents</strong>
+                    <small>Complète leurs prix et leur carton avec ceux du fichier. Une case vide du fichier ne remplace jamais une valeur.</small>
+                  </span>
+                </label>
                 <div
                   className={`imp-depot ${fichier ? "is-plein" : ""}`}
                   onDragOver={(e) => e.preventDefault()}
@@ -231,7 +292,7 @@ export default function ImportProduits({ token, fournisseurs = [], unites = [], 
                   <button className="pr-btn pr-btn--sm" onClick={() => champFichier.current?.click()} disabled={occupe}>
                     <Upload size={14} /> {fichier ? "Changer" : "Choisir"}
                   </button>
-                  <button className="pr-btn pr-btn--sm pr-btn--dark" onClick={verifier} disabled={!fichier || occupe}>
+                  <button className="pr-btn pr-btn--sm pr-btn--dark" onClick={() => verifier()} disabled={!fichier || occupe}>
                     {etape === "verif" ? <Loader size={14} className="pr-spin" /> : <RefreshCw size={14} />} {apercu ? "Revérifier" : "Vérifier"}
                   </button>
                 </div>
@@ -253,9 +314,15 @@ export default function ImportProduits({ token, fournisseurs = [], unites = [], 
                       <strong>{resume.total}</strong>
                     </div>
                     <div className="imp-bilan-cell">
-                      <span>Seront importées</span>
-                      <strong>{resume.a_importer}</strong>
+                      <span>Seront créés</span>
+                      <strong>{resume.a_creer ?? resume.a_importer}</strong>
                     </div>
+                    {mettreAJour && (
+                      <div className="imp-bilan-cell">
+                        <span>Seront mis à jour</span>
+                        <strong>{resume.maj || 0}</strong>
+                      </div>
+                    )}
                     <div className="imp-bilan-cell imp-bilan-cell--erreur">
                       <span>En erreur</span>
                       <strong>{resume.erreur}</strong>
@@ -277,9 +344,19 @@ export default function ImportProduits({ token, fournisseurs = [], unites = [], 
                         {resume.sans_fournisseur} ligne{resume.sans_fournisseur > 1 ? "s" : ""} sans fournisseur : {manqueFournisseur ? "choisis le fournisseur par défaut ci-dessus." : "le fournisseur par défaut sera utilisé."}
                       </li>
                     )}
+                    {resume.sans_categorie > 0 && (
+                      <li>
+                        {resume.sans_categorie} produit{resume.sans_categorie > 1 ? "s" : ""} sans catégorie : {idCategorie === NOUVELLE_PIECE ? `la catégorie « ${CATEGORIE_DEFAUT} » sera créée et utilisée.` : `la catégorie « ${(categories.find((c) => String(c.id_categorie) === String(idCategorie)) || {}).nom || "choisie"} » sera utilisée.`}
+                      </li>
+                    )}
                     {resume.sans_unite > 0 && (
                       <li className={manqueUnite ? "imp-li-attention" : ""}>
                         {resume.sans_unite} ligne{resume.sans_unite > 1 ? "s" : ""} sans unité : {manqueUnite ? "choisis l'unité par défaut ci-dessus." : "l'unité par défaut sera utilisée."}
+                      </li>
+                    )}
+                    {resume.doublon > 0 && (
+                      <li>
+                        {resume.doublon > 1 ? `${resume.doublon} lignes en double dans le fichier, avec les mêmes informations : elles sont ignorées, le produit n'est créé qu'une fois.` : "1 ligne en double dans le fichier, avec les mêmes informations : elle est ignorée, le produit n'est créé qu'une fois."}
                       </li>
                     )}
                     {resume.noms_proches?.length > 0 && (
@@ -390,7 +467,10 @@ export default function ImportProduits({ token, fournisseurs = [], unites = [], 
               {resume && resume.a_importer > 0 && (manqueFournisseur || manqueUnite)
                 ? `Choisis ${manqueFournisseur ? "le fournisseur" : "l'unité"} par défaut pour pouvoir importer`
                 : resume
-                ? `${resume.a_importer} produit${resume.a_importer > 1 ? "s" : ""} prêt${resume.a_importer > 1 ? "s" : ""} à être créé${resume.a_importer > 1 ? "s" : ""}`
+                ? [
+                    (resume.a_creer ?? resume.a_importer) > 0 && `${resume.a_creer ?? resume.a_importer} à créer`,
+                    resume.maj > 0 && `${resume.maj} à mettre à jour`,
+                  ].filter(Boolean).join(", ") || "Rien à importer"
                 : "Vérifie le fichier pour voir ce qui sera importé"}
             </span>
             <button className="pr-btn pr-btn--ghost" onClick={onClose} disabled={etape === "import"}>Annuler</button>
