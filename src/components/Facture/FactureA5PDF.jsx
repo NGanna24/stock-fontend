@@ -1,10 +1,10 @@
 // components/Facture/FactureA5PDF.jsx
 // ============================================================
-// FACTURE A5 « CARNET »
+// FACTURE « CARNET » (A5 par défaut, ou A4 avec taille="A4")
 // Reprend la page d'un carnet de factures : cadre du magasin en haut à gauche,
 // N°, client et adresse à droite, tableau Réf / Désignation / Qté / PU TTC /
 // Montant TTC avec ses lignes vides, Montant Total TTC, somme en lettres.
-// Format A5 (148 x 210 mm). Traits noirs, numéro en orange Miyo.
+// A5 (148 x 210 mm) ou A4 : même page, agrandie de √2 en A4. Traits noirs, numéro en orange Miyo.
 // Au-delà des lignes d'une page, le tableau continue sur la page suivante.
 // ============================================================
 import React from 'react';
@@ -24,7 +24,7 @@ const C = {
 const LIGNES_MIN = 20; // lignes du tableau sur une page, comme le carnet
 const nombre = (n) => Math.round(Number(n) || 0).toLocaleString('fr-FR').replace(/[  ]/g, ' ');
 
-const s = StyleSheet.create({
+const STYLES = {
   page: { paddingTop: 20, paddingBottom: 26, paddingHorizontal: 20, fontFamily: 'Helvetica', fontSize: 8, color: C.encre },
 
   // En-tête
@@ -71,13 +71,24 @@ const s = StyleSheet.create({
   signature: { alignItems: 'flex-end', marginTop: 6 },
   mention: { position: 'absolute', bottom: 12, left: 20, right: 20, textAlign: 'center', fontSize: 7.5, fontStyle: 'italic', color: C.encre2 },
   pageNum: { position: 'absolute', bottom: 12, right: 20, fontSize: 6.5, color: C.gris },
-});
+};
 
-const Cellule = ({ style, children, dernier }) => (
-  <Text style={[s.td, style, dernier ? {} : s.sep]}>{children}</Text>
-);
+// Styles à l'échelle de la page : tailles, marges et traits multipliés par k (A4 = √2 × A5)
+const agrandir = (styles, k) => Object.fromEntries(Object.entries(styles).map(([nom, regles]) => [
+  nom,
+  Object.fromEntries(Object.entries(regles).map(([cle, v]) => [cle, typeof v === 'number' ? Math.round(v * k * 100) / 100 : v])),
+]));
+const FEUILLES = {
+  A5: StyleSheet.create(STYLES),
+  A4: StyleSheet.create(agrandir(STYLES, Math.SQRT2)),
+};
 
-export default function FactureA5PDF({ data }) {
+export default function FactureA5PDF({ data, taille = 'A5' }) {
+  const format = taille === 'A4' ? 'A4' : 'A5';
+  const s = FEUILLES[format];
+  const Cellule = ({ style, children, dernier }) => (
+    <Text style={[s.td, style, dernier ? {} : s.sep]}>{children}</Text>
+  );
   const f = preparerFacture(data);
   const brutes = f.d.lignes || [];
   const lignes = f.lignes.map((l, i) => ({
@@ -89,7 +100,7 @@ export default function FactureA5PDF({ data }) {
 
   return (
     <Document title={`Facture ${f.d.numero_facture || ''}`}>
-      <Page size="A5" style={s.page} wrap>
+      <Page size={format} style={s.page} wrap>
         {/* En-tête : magasin à gauche, facture et client à droite */}
         <View style={s.tete}>
           <View style={s.cadre}>

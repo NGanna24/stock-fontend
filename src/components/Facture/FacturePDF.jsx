@@ -4,6 +4,7 @@ import { Document, Page, Text, View, StyleSheet, Font, Image } from '@react-pdf/
 import { libelleMode } from '../../config/modesPaiement';
 import { etatPaiement, modeleFacture } from '../../config/documents';
 import { FactureModerne, FactureEpure, FactureCompact } from './FactureModeles';
+import FactureA5PDF from './FactureA5PDF';
 import CachetSignature from '../Documents/CachetSignature';
 
 // ============================================================
@@ -421,7 +422,9 @@ const styles = StyleSheet.create({
 // COMPOSANT
 // ============================================================
 // Modèle choisi dans Paramètres (ou forcé pour l'aperçu des modèles)
-const AUTRES_MODELES = { moderne: FactureModerne, epure: FactureEpure, compact: FactureCompact };
+// « Carnet » : la page du carnet de factures (Réf, Désignation, Qté, PU TTC, Montant TTC) en A4
+const FactureCarnetA4 = ({ data }) => <FactureA5PDF data={data} taille="A4" />;
+const AUTRES_MODELES = { moderne: FactureModerne, epure: FactureEpure, compact: FactureCompact, carnet: FactureCarnetA4 };
 
 const FacturePDF = ({ data, modele = undefined }) => {
     const Autre = AUTRES_MODELES[modele || modeleFacture()];
@@ -819,4 +822,4 @@ const FactureClassique = ({ data }) => {
     );
 };
 
-export default FacturePDF;
+export default FacturePDF;

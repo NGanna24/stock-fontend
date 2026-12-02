@@ -25,6 +25,7 @@ export const MODELES_FACTURE = [
   { cle: 'moderne', label: 'Moderne', description: 'Grand bandeau de titre, totaux mis en avant.' },
   { cle: 'epure', label: 'Épuré', description: 'Très sobre, beaucoup de blanc, lignes fines.' },
   { cle: 'compact', label: 'Compact', description: 'Serré pour tenir beaucoup de lignes sur une page.' },
+  { cle: 'carnet', label: 'Carnet', description: 'Comme le carnet de factures : Réf, Désignation, Qté, PU TTC, Montant TTC, somme en lettres.' },
 ];
 
 const VIDE = { cachets: [], signature: null, regles: {}, modele_facture: 'classique' };

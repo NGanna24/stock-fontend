@@ -44,3 +44,11 @@
 .mf .mf-mini--compact .mf-mini-table span:first-child { background: #1c1917; height: 5px; }
 .mf .mf-mini--compact .mf-mini-titre { background: #C2410C !important; }
 .mf .mf-mini--compact .mf-mini-total span { background: #FFF4ED; border: 1px solid #FED7AA; }
+/* Carnet : cadre du magasin, tableau quadrillé, total encadré */
+.mf .mf-mini--carnet .mf-mini-logo { width: 44px; height: 16px; border-radius: 0 !important; background: transparent; border: 1px solid #1c1917; }
+.mf .mf-mini--carnet .mf-mini-titre { width: 40px; height: 7px; background: #C2410C !important; }
+.mf .mf-mini--carnet .mf-mini-infos span { background: transparent !important; border: 0; border-bottom: 1px dotted #78716c; height: 8px; }
+.mf .mf-mini--carnet .mf-mini-table { gap: 0; border: 1px solid #1c1917; }
+.mf .mf-mini--carnet .mf-mini-table span { height: 6px; border-radius: 0; background: transparent; border-bottom: 1px solid #1c1917; }
+.mf .mf-mini--carnet .mf-mini-table span:first-child { height: 6px; background: transparent; }
+.mf .mf-mini--carnet .mf-mini-total span { width: 30px; height: 8px; background: transparent; border: 1px solid #1c1917; border-radius: 0; }
