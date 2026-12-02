@@ -6,7 +6,7 @@ import {
     Tag, Building, MapPin, Search, Package, AlertTriangle,
     XCircle, RefreshCw, Edit, Send, LogIn, Copy,
     ArrowDown, ArrowUp, ChevronLeft, Crown, Users, ClipboardCheck, Settings,
-    MoreHorizontal,
+    MoreHorizontal, FileSpreadsheet,
 } from 'lucide-react';
 import EntrepotService from '../../services/entrepotService';
 import ProduitEntrepotService from '../../services/produitEntrepotService';
@@ -29,6 +29,7 @@ import ModalRejoindre from '../../components/Entrepot/ModalRejoindre';
 import { useUser } from '../../context/AuthContext';
 import ChoixEmplacement from '../../components/Emplacement/ChoixEmplacement';
 import { GestionEmplacements } from '../Emplacements/Emplacements';
+import ImportProduits from '../Produits/ImportProduits';
 import '../Ventes/Ventes.css';
 import '../Emplacements/Emplacements.css';
 import { useDisableNumberScroll } from '../../hooks/useDisableNumberScroll';
@@ -942,6 +943,46 @@ function ModalAddProduit({ token, entrepotId, produit, onClose, onAdded, onError
 }
 
 /* ============================================================
+   Import Excel dans l'entrepôt : même fenêtre que la page Produits,
+   avec les fournisseurs, catégories et unités du compte.
+   ============================================================ */
+function ModalImportEntrepot({ token, entrepot, onClose, onImported }) {
+    const [refs, setRefs] = useState({ fournisseurs: [], categories: [], unites: [] });
+
+    const charger = useCallback(async () => {
+        const lire = async (fn) => {
+            try {
+                const r = await fn(token);
+                return r?.success ? r.data || [] : [];
+            } catch (err) {
+                console.error('❌ Référentiels import :', err);
+                return [];
+            }
+        };
+        const [fournisseurs, categories, unites] = await Promise.all([
+            lire(FournisseurService.getActiveFournisseurs),
+            lire(CategorieService.getAllCategories),
+            lire(UniteService.getAllUnites),
+        ]);
+        setRefs({ fournisseurs, categories, unites });
+    }, [token]);
+
+    useEffect(() => { charger(); }, [charger]);
+
+    return (
+        <ImportProduits
+            token={token}
+            entrepot={entrepot}
+            fournisseurs={refs.fournisseurs}
+            categories={refs.categories}
+            unites={refs.unites}
+            onClose={onClose}
+            onImported={(r) => { charger(); onImported?.(r); }}
+        />
+    );
+}
+
+/* ============================================================
    Composant principal
    ============================================================ */
 export default function Entrepot() {
@@ -952,6 +993,7 @@ export default function Entrepot() {
     const [showCreate, setShowCreate] = useState(false);
     const [showRejoindre, setShowRejoindre] = useState(false);
     const [showAddProduit, setShowAddProduit] = useState(false);
+    const [showImport, setShowImport] = useState(false);
     const [produitEnEdition, setProduitEnEdition] = useState(null);
     const [toast, setToast] = useState(null);
     const toastTimer = useRef(null);
@@ -1518,6 +1560,9 @@ export default function Entrepot() {
                                 ))}
                             </select>
                         )}
+                        <button className="ep2-btn" onClick={() => setShowImport(true)}>
+                            <FileSpreadsheet size={15} /> Importer Excel
+                        </button>
                         <button className="ep2-btn ep2-btn--primary" onClick={handleOpenAdd}>
                             <Plus size={15} /> Ajouter un produit
                         </button>
@@ -1888,6 +1933,18 @@ export default function Entrepot() {
                 />
             )}
 
+            {showImport && (
+                <ModalImportEntrepot
+                    token={token}
+                    entrepot={entrepotActif}
+                    onClose={() => setShowImport(false)}
+                    onImported={(r) => {
+                        showToast('success', r?.message || "Produits importés dans l'entrepôt");
+                        loadProduits();
+                    }}
+                />
+            )}
+
             {showAddProduit && (
                 <ModalAddProduit
                     token={token}
@@ -1913,4 +1970,4 @@ export default function Entrepot() {
             )}
         </div>
     );
-}
+}

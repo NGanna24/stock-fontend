@@ -3,6 +3,9 @@
 
 .imp-sheet { max-width: 1100px; }
 
+/* Ouverte depuis la page Entrepôt : le conteneur ne sert qu'à fournir les variables « pr- » */
+.pr-root.imp-racine { min-height: 0; padding: 0; background: transparent; position: static; }
+
 .imp-body {
   flex: 1; min-height: 0;
   overflow-y: auto;

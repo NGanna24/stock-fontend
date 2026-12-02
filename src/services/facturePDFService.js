@@ -3,6 +3,7 @@ import React from 'react';
 import { pdf } from '@react-pdf/renderer';
 import FacturePDF from '../components/Facture/FacturePDF';
 import FactureTicketPDF from '../components/Facture/FactureTicketPDF';
+import FactureA5PDF from '../components/Facture/FactureA5PDF';
 
 
 const PRINTER_STORAGE_KEY = 'printer_facture';
@@ -53,17 +54,32 @@ class FacturePDFService {
     // APERÇU + IMPRESSION GÉNÉRIQUES (utilisés par ApercuImpression)
     // ============================================================
 
-    /** PDF de la facture : format 'a4' (défaut) ou 'ticket' (80 mm). */
+    /** Facture A5 au modèle « carnet » (Réf, Désignation, Qté, PU TTC, Montant TTC). */
+    static async _generateA5Blob(factureData) {
+        if (!factureData) {
+            throw new Error('Aucune donnée de facture fournie');
+        }
+        return await pdf(React.createElement(FactureA5PDF, { data: factureData })).toBlob();
+    }
+
+    /** PDF de la facture : format 'a4' (défaut), 'a5' (carnet) ou 'ticket' (80 mm). */
     static async getBlob(factureData, format = 'a4') {
-        return format === 'ticket'
-            ? this._generateTicketBlob(factureData)
-            : this._generateBlob(factureData);
+        if (format === 'ticket') return this._generateTicketBlob(factureData);
+        if (format === 'a5') return this._generateA5Blob(factureData);
+        return this._generateBlob(factureData);
     }
 
     static fileNameFor(factureData, format = 'a4') {
-        return format === 'ticket'
-            ? `Ticket_${factureData?.numero_facture || 'sans-numero'}.pdf`
-            : this._fileName(factureData);
+        if (format === 'ticket') return `Ticket_${factureData?.numero_facture || 'sans-numero'}.pdf`;
+        if (format === 'a5') return `Facture_A5_${factureData?.numero_facture || 'sans-numero'}.pdf`;
+        return this._fileName(factureData);
+    }
+
+    /** Télécharger la facture A5 (carnet) */
+    static async downloadA5PDF(factureData) {
+        const blob = await this._generateA5Blob(factureData);
+        this.downloadBlob(blob, this.fileNameFor(factureData, 'a5'));
+        return { success: true };
     }
 
     /** Enregistre un blob PDF sur l'appareil. */
@@ -445,4 +461,4 @@ class FacturePDFService {
     }
 }
 
-export default FacturePDFService;
+export default FacturePDFService;

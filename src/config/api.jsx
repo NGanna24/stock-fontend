@@ -513,6 +513,12 @@ PRODUIT_ENTREPOT: {
         `${BASE_URL}/api/entrepots/${id_entrepot}/produits/${id_produit_entrepot}/stock`,
     DELETE: (id_entrepot, id_produit_entrepot) =>
         `${BASE_URL}/api/entrepots/${id_entrepot}/produits/${id_produit_entrepot}`,
+    IMPORT_MODELE: (id_entrepot) =>
+        `${BASE_URL}/api/entrepots/${id_entrepot}/produits/import/modele`,
+    IMPORT_APERCU: (id_entrepot) =>
+        `${BASE_URL}/api/entrepots/${id_entrepot}/produits/import/apercu`,
+    IMPORT: (id_entrepot) =>
+        `${BASE_URL}/api/entrepots/${id_entrepot}/produits/import`,
 },
 // ==================== URLS MOUVEMENTS / APERÇU ENTREPÔT ====================
 MOUVEMENT_ENTREPOT: {
@@ -679,4 +685,4 @@ TRANSFERT: {
 // Adresse complète d'un fichier du serveur (photo de profil, logo…)
 export const urlFichier = (u) => (!u ? null : /^(https?:|data:|blob:)/.test(u) ? u : `${BASE_URL}${u}`);
 
-export default API_URL;
+export default API_URL;

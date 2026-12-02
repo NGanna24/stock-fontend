@@ -8,7 +8,7 @@
 export const CLES = {
   delaiVerrou: 'miyo:delai-verrou',     // minutes sans activité avant verrouillage
   sonAlertes: 'miyo:son-alertes',       // '1' = son des alertes activé, '0' = coupé
-  formatFacture: 'miyo:format-facture', // 'demander' | 'a4' | 'ticket'
+  formatFacture: 'miyo:format-facture', // 'demander' | 'a4' | 'a5' | 'ticket'
   menuReduit: 'miyo:sidebar-collapsed', // '1' = menu latéral réduit
 };
 
@@ -39,11 +39,12 @@ export const sonAlertesActif = () => lire(CLES.sonAlertes) !== '0';
 export const setSonAlertes = (actif) => ecrire(CLES.sonAlertes, actif ? '1' : '0');
 
 // ---------- Format des factures ----------
+const FORMATS_FACTURE = ['a4', 'a5', 'ticket'];
 export const formatFacture = () => {
   const f = lire(CLES.formatFacture);
-  return f === 'a4' || f === 'ticket' ? f : 'demander';
+  return FORMATS_FACTURE.includes(f) ? f : 'demander';
 };
-export const setFormatFacture = (f) => ecrire(CLES.formatFacture, f === 'a4' || f === 'ticket' ? f : null);
+export const setFormatFacture = (f) => ecrire(CLES.formatFacture, FORMATS_FACTURE.includes(f) ? f : null);
 
 // ---------- Menu latéral ----------
 export const menuReduit = () => lire(CLES.menuReduit) === '1';

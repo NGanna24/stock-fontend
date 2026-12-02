@@ -437,16 +437,17 @@ class ProduitService {
     /**
      * Import Excel : télécharger la fiche produits à remplir
      */
-    static async telechargerModeleImport(token) {
+    static async telechargerModeleImport(token, options = {}) {
         try {
-            const response = await axios.get(API_URL.PRODUIT.IMPORT_MODELE, {
+            const adresse = options.id_entrepot ? API_URL.PRODUIT_ENTREPOT.IMPORT_MODELE(options.id_entrepot) : API_URL.PRODUIT.IMPORT_MODELE;
+            const response = await axios.get(adresse, {
                 headers: { 'Authorization': `Bearer ${token}` },
                 responseType: 'blob',
             });
             const url = URL.createObjectURL(response.data);
             const a = document.createElement('a');
             a.href = url;
-            a.download = 'fiche-produits-miyo.xlsx';
+            a.download = options.id_entrepot ? 'fiche-produits-entrepot-miyo.xlsx' : 'fiche-produits-miyo.xlsx';
             document.body.appendChild(a);
             a.click();
             a.remove();
@@ -459,14 +460,15 @@ class ProduitService {
 
     /**
      * Import Excel : lire et vérifier le fichier (rien n'est enregistré)
-     * @param {{ mettre_a_jour?: boolean }} options
+     * @param {{ mettre_a_jour?: boolean, id_entrepot?: number }} options (id_entrepot : import dans cet entrepôt)
      */
     static async apercuImport(token, fichier, options = {}) {
         try {
             const corps = new FormData();
             corps.append('fichier', fichier);
             if (options.mettre_a_jour) corps.append('mettre_a_jour', 'true');
-            const response = await axios.post(API_URL.PRODUIT.IMPORT_APERCU, corps, {
+            const url = options.id_entrepot ? API_URL.PRODUIT_ENTREPOT.IMPORT_APERCU(options.id_entrepot) : API_URL.PRODUIT.IMPORT_APERCU;
+            const response = await axios.post(url, corps, {
                 headers: { 'Authorization': `Bearer ${token}` },
             });
             return response.data;
@@ -478,17 +480,19 @@ class ProduitService {
 
     /**
      * Import Excel : créer les produits (et compléter ceux déjà présents si demandé)
-     * @param {{ id_fournisseur?, id_unite?, id_categorie?, categorie_nom?, mettre_a_jour?: boolean }} options
+     * @param {{ id_fournisseur?, id_unite?, id_categorie?, categorie_nom?, mettre_a_jour?: boolean, id_entrepot?: number }} options
      */
     static async importerProduits(token, fichier, options = {}) {
         try {
+            const { id_entrepot, ...champs } = options;
             const corps = new FormData();
             corps.append('fichier', fichier);
-            for (const [cle, valeur] of Object.entries(options)) {
+            for (const [cle, valeur] of Object.entries(champs)) {
                 if (valeur === undefined || valeur === null || valeur === '' || valeur === false) continue;
                 corps.append(cle, String(valeur));
             }
-            const response = await axios.post(API_URL.PRODUIT.IMPORT, corps, {
+            const url = id_entrepot ? API_URL.PRODUIT_ENTREPOT.IMPORT(id_entrepot) : API_URL.PRODUIT.IMPORT;
+            const response = await axios.post(url, corps, {
                 headers: { 'Authorization': `Bearer ${token}` },
                 timeout: 120000,
             });

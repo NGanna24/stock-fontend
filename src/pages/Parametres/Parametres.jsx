@@ -242,12 +242,12 @@ export default function Parametres() {
       const date = new Date().toLocaleString('fr-FR');
       const doc = (
         <Document title="Miyo - page de test">
-          <PagePdf size={format === 'ticket' ? [226.77, 300] : 'A4'} style={{ padding: 24, fontSize: 11 }}>
+          <PagePdf size={format === 'ticket' ? [226.77, 300] : format === 'a5' ? 'A5' : 'A4'} style={{ padding: 24, fontSize: 11 }}>
             <View>
               <Text style={{ fontSize: 16, marginBottom: 10 }}>Miyo - page de test</Text>
               <Text>Si vous lisez ceci, l'impression fonctionne.</Text>
               <Text style={{ marginTop: 8 }}>Imprimante : {imprimante || 'imprimante par défaut'}</Text>
-              <Text>Format : {format === 'ticket' ? 'ticket 80 mm' : 'A4'}</Text>
+              <Text>Format : {format === 'ticket' ? 'ticket 80 mm' : format === 'a5' ? 'A5' : 'A4'}</Text>
               <Text>Date : {date}</Text>
             </View>
           </PagePdf>
@@ -255,7 +255,7 @@ export default function Parametres() {
       );
       const blob = await pdf(doc).toBlob();
       if (ELECTRON?.printPdf) {
-        const res = await ELECTRON.printPdf(await blob.arrayBuffer(), { printer: imprimante || undefined });
+        const res = await ELECTRON.printPdf(await blob.arrayBuffer(), { printer: imprimante || undefined, ...(format === 'a5' ? { pageSize: 'A5' } : {}) });
         if (!res?.success) throw new Error(res?.error || "L'impression a échoué");
         afficherToast(res.fallback ? 'Page de test ouverte : imprimez-la depuis le lecteur PDF' : 'Page de test envoyée', 'success');
       } else {
@@ -367,6 +367,7 @@ export default function Parametres() {
                 {[
                   ['demander', 'Toujours demander', HelpCircle],
                   ['a4', 'Facture A4', FileText],
+                  ['a5', 'Facture A5 (carnet)', FileText],
                   ['ticket', 'Ticket 80 mm', Receipt],
                 ].map(([val, lib, Icon]) => (
                   <button key={val} type="button" aria-pressed={format === val} onClick={() => changerFormat(val)}>

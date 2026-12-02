@@ -3,8 +3,10 @@
 //   1. choisir le fournisseur, l'unité de base, la catégorie (par défaut « Pièce ») et le fichier
 //   2. Miyo vérifie chaque ligne et montre les problèmes (rien n'est encore enregistré)
 //   3. on confirme : tous les produits valides sont créés d'un coup
-// Affiché dans la page Produits (hérite de ses variables et de ses boutons « pr- »).
+// Affiché dans la page Produits (hérite de ses variables et de ses boutons « pr- »),
+// et dans la page Entrepôt avec la prop `entrepot` : les produits vont alors dans le catalogue de cet entrepôt.
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   X, FileSpreadsheet, Download, Upload, Check, AlertTriangle, AlertCircle, Copy, RefreshCw, Loader,
 } from "lucide-react";
@@ -27,7 +29,11 @@ const ETATS = {
   doublon: { libelle: "Doublon ignoré", icone: Copy },
 };
 
-export default function ImportProduits({ token, fournisseurs = [], unites = [], categories = [], onClose, onImported }) {
+export default function ImportProduits({ token, fournisseurs = [], unites = [], categories = [], entrepot = null, onClose, onImported }) {
+  // Où vont les produits : la boutique, ou l'entrepôt passé en prop
+  const idEntrepot = entrepot?.id_entrepot || null;
+  const lieu = idEntrepot ? `l'entrepôt${entrepot?.nom ? ` « ${entrepot.nom} »` : ""}` : "la boutique";
+  const dansLieu = idEntrepot ? "dans l'entrepôt" : "dans la boutique";
   const [idFournisseur, setIdFournisseur] = useState("");
   const [idUnite, setIdUnite] = useState("");
   const [idCategorie, setIdCategorie] = useState("");
@@ -85,7 +91,7 @@ export default function ImportProduits({ token, fournisseurs = [], unites = [], 
   const telechargerModele = async () => {
     setTelechargement(true);
     try {
-      await ProduitService.telechargerModeleImport(token);
+      await ProduitService.telechargerModeleImport(token, { id_entrepot: idEntrepot });
     } catch (e) {
       setErreur(e.message || "Téléchargement impossible.");
     } finally {
@@ -98,7 +104,7 @@ export default function ImportProduits({ token, fournisseurs = [], unites = [], 
     setEtape("verif");
     setErreur("");
     try {
-      const r = await ProduitService.apercuImport(token, fichier, { mettre_a_jour: maj });
+      const r = await ProduitService.apercuImport(token, fichier, { mettre_a_jour: maj, id_entrepot: idEntrepot });
       setApercu(r.data);
       setFiltre(r.data.resume.erreur ? "erreur" : "tout");
       setLimite(PAR_PAGE);
@@ -121,6 +127,7 @@ export default function ImportProduits({ token, fournisseurs = [], unites = [], 
         id_unite: idUnite,
         ...(idCategorie === NOUVELLE_PIECE ? { categorie_nom: CATEGORIE_DEFAUT } : { id_categorie: idCategorie }),
         mettre_a_jour: mettreAJour,
+        id_entrepot: idEntrepot,
       });
       setResultat(r.data);
       setEtape("fini");
@@ -153,15 +160,15 @@ export default function ImportProduits({ token, fournisseurs = [], unites = [], 
       ].filter((f) => f.cle === "tout" || f.n > 0)
     : [];
 
-  return (
+  const fenetre = (
     <div className="pr-overlay" role="dialog" aria-modal="true" aria-label="Importer des produits depuis Excel">
       <div className="pr-sheet imp-sheet">
         <header className="pr-sheet-head">
           <div className="pr-sheet-title">
             <span className="pr-sheet-mark"><FileSpreadsheet size={21} /></span>
             <div>
-              <h2>Importer depuis Excel</h2>
-              <p>Rien n'est enregistré avant ta confirmation</p>
+              <h2>{idEntrepot ? "Importer dans l'entrepôt" : "Importer depuis Excel"}</h2>
+              <p>{idEntrepot ? `Les produits seront ajoutés à ${lieu}. ` : ""}Rien n'est enregistré avant ta confirmation</p>
             </div>
           </div>
           <button className="pr-sheet-close" onClick={() => !occupe && onClose()} aria-label="Fermer" disabled={etape === "import"}><X size={20} /></button>
@@ -188,14 +195,14 @@ export default function ImportProduits({ token, fournisseurs = [], unites = [], 
                     ].filter(([k]) => resultat.nouveaux[k] > 0).map(([k, mot]) => `${resultat.nouveaux[k]} ${mot}${resultat.nouveaux[k] > 1 ? "s" : ""}`).join(", ")}.
                   </li>
                 )}
-                {resultat.ignores > 0 && <li>{resultat.ignores} ligne{resultat.ignores > 1 ? "s" : ""} non importée{resultat.ignores > 1 ? "s" : ""} (en erreur ou déjà dans la boutique).</li>}
+                {resultat.ignores > 0 && <li>{resultat.ignores} ligne{resultat.ignores > 1 ? "s" : ""} non importée{resultat.ignores > 1 ? "s" : ""} (en erreur ou déjà {dansLieu}).</li>}
                 {resultat.sans_prix_vente > 0 && (
                   <li className="imp-li-attention">
-                    {resultat.sans_prix_vente} produit{resultat.sans_prix_vente > 1 ? "s" : ""} sans prix de vente : retrouve-les avec le filtre « Prix à compléter » de la page Produits.
+                    {resultat.sans_prix_vente} produit{resultat.sans_prix_vente > 1 ? "s" : ""} sans prix de vente : {idEntrepot ? "complète-les depuis la liste des produits de l'entrepôt." : "retrouve-les avec le filtre « Prix à compléter » de la page Produits."}
                   </li>
                 )}
               </ol>
-              <button className="pr-btn pr-btn--signal" onClick={onClose}>Voir mes produits</button>
+              <button className="pr-btn pr-btn--signal" onClick={onClose}>{idEntrepot ? "Voir le stock de l'entrepôt" : "Voir mes produits"}</button>
             </div>
           ) : (
             <>
@@ -328,7 +335,7 @@ export default function ImportProduits({ token, fournisseurs = [], unites = [], 
                       <strong>{resume.erreur}</strong>
                     </div>
                     <div className="imp-bilan-cell">
-                      <span>Déjà dans la boutique</span>
+                      <span>Déjà {dansLieu}</span>
                       <strong>{resume.existe}</strong>
                     </div>
                   </div>
@@ -487,4 +494,8 @@ export default function ImportProduits({ token, fournisseurs = [], unites = [], 
       </div>
     </div>
   );
+
+  // Hors de la page Produits (Entrepôt) : on fournit les variables « pr- » et on affiche au-dessus de tout
+  if (idEntrepot) return createPortal(<div className="pr-root imp-racine">{fenetre}</div>, document.body);
+  return fenetre;
 }
