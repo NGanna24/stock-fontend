@@ -11,6 +11,7 @@ import {
 import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
 import L from "leaflet";
 import MagasinAdminService from "../../../services/superAdmin/magasinAdminService";
+import NettoyageMagasin from "./NettoyageMagasin";
 import "leaflet/dist/leaflet.css";
 import "./MagasinDetail.css";
 
@@ -390,6 +391,9 @@ const MagasinDetail = () => {
               <Field label="Modifié le" value={formatDate(magasin.date_modification, true)} />
             </dl>
           </section>
+
+          {/* Après une formation : effacer les essais ou supprimer le magasin */}
+          <NettoyageMagasin magasin={magasin} onEfface={load} />
         </div>
       </div>
 
@@ -490,4 +494,4 @@ const StatTile = ({ icon: Icon, label, value }) => (
   </div>
 );
 
-export default MagasinDetail;
+export default MagasinDetail;

@@ -62,6 +62,25 @@ class MagasinAdminService {
         });
         return res.data;
     }
+
+    // ============================================================
+    // APRÈS UNE FORMATION : DONNÉES DE TEST / SUPPRESSION DU MAGASIN
+    // (mot de passe du Super Admin envoyé trois fois, vérifié par le serveur)
+    // ============================================================
+    static async resumeDonneesTest(id) {
+        const res = await axios.get(`${API_URL.ADMIN.MAGASINS.DETAIL(id)}/donnees-test`);
+        return res.data;
+    }
+
+    static async effacerDonneesTest(id, { mots_de_passe, options }) {
+        const res = await axios.post(`${API_URL.ADMIN.MAGASINS.DETAIL(id)}/donnees-test/effacer`, { mots_de_passe, options });
+        return res.data;
+    }
+
+    static async supprimerMagasin(id, { mots_de_passe, confirmation_nom }) {
+        const res = await axios.post(`${API_URL.ADMIN.MAGASINS.DETAIL(id)}/supprimer`, { mots_de_passe, confirmation_nom });
+        return res.data;
+    }
 }
 
-export default MagasinAdminService;
+export default MagasinAdminService;
