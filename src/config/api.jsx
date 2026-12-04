@@ -252,7 +252,6 @@ export const API_URL = {
         CLOTURER: (id) => `${BASE_URL}/api/caisse/${id}/cloturer`,
         HISTORIQUE: `${BASE_URL}/api/caisse/historique`,
         ONE: (id) => `${BASE_URL}/api/caisse/${id}`,
-        REGLAGE: `${BASE_URL}/api/caisse/reglage`,
     },
 
     // ==================== URLS DÉPENSES (frais de fonctionnement) ====================
@@ -397,6 +396,9 @@ export const API_URL = {
         DELETE: (id) => `${BASE_URL}/api/commandes-vente/${id}`,
         SEARCH_CLIENTS: (q, limit = 10) =>
         `${BASE_URL}/api/commandes-vente/search-clients?q=${encodeURIComponent(q)}&limit=${limit}`,
+        // Ventes mises en attente (panier repris plus tard)
+        ATTENTE: `${BASE_URL}/api/commandes-vente/attente`,
+        ATTENTE_ID: (id) => `${BASE_URL}/api/commandes-vente/attente/${id}`,
     },
 
     // ==================== URLS PAIEMENTS ====================

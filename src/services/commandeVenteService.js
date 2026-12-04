@@ -287,6 +287,48 @@ static async getFactureByCommande(token, idCommande) {
     /**
      * Gestion des erreurs
      */
+    /* ==================== VENTES EN ATTENTE ==================== */
+    static async listeAttente(token) {
+        try {
+            const r = await axios.get(API_URL.COMMANDE_VENTE.ATTENTE, { headers: { Authorization: `Bearer ${token}` } });
+            return r.data;
+        } catch (error) {
+            throw this.handleError(error);
+        }
+    }
+
+    static async detailAttente(token, id) {
+        try {
+            const r = await axios.get(API_URL.COMMANDE_VENTE.ATTENTE_ID(id), { headers: { Authorization: `Bearer ${token}` } });
+            return r.data;
+        } catch (error) {
+            throw this.handleError(error);
+        }
+    }
+
+    /** Nouvelle (id vide) ou mise à jour d'une vente en attente. contenu : { nomclient, telephone, lignes, ... } */
+    static async enregistrerAttente(token, id, contenu) {
+        try {
+            const corps = { contenu, nomclient: contenu.nomclient || null, telephone: contenu.telephone || null };
+            const headers = { Authorization: `Bearer ${token}` };
+            const r = id
+                ? await axios.put(API_URL.COMMANDE_VENTE.ATTENTE_ID(id), corps, { headers })
+                : await axios.post(API_URL.COMMANDE_VENTE.ATTENTE, corps, { headers });
+            return r.data;
+        } catch (error) {
+            throw this.handleError(error);
+        }
+    }
+
+    static async supprimerAttente(token, id) {
+        try {
+            const r = await axios.delete(API_URL.COMMANDE_VENTE.ATTENTE_ID(id), { headers: { Authorization: `Bearer ${token}` } });
+            return r.data;
+        } catch (error) {
+            throw this.handleError(error);
+        }
+    }
+
     static handleError(error) {
         if (error.response) {
             const message = error.response.data?.message || error.response.statusText || 'Erreur serveur';

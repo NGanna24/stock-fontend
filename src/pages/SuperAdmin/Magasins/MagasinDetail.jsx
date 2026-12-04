@@ -14,6 +14,7 @@ import MagasinAdminService from "../../../services/superAdmin/magasinAdminServic
 import NettoyageMagasin from "./NettoyageMagasin";
 import "leaflet/dist/leaflet.css";
 import "./MagasinDetail.css";
+import { libelleRegime } from '../../../config/regimesFiscaux';
 
 // ==================== UTILS ====================
 const formatDate = (d, withTime = false) => {
@@ -306,7 +307,7 @@ const MagasinDetail = () => {
               <Field label="RCCM" value={magasin.numero_rccm} />
               <Field label="NIF" value={magasin.numero_nif} />
               <Field label="N° contribuable" value={magasin.numero_contribuable} />
-              <Field label="Régime fiscal" value={magasin.regime_fiscal} />
+              <Field label="Régime fiscal" value={magasin.regime_fiscal ? libelleRegime(magasin.regime_fiscal) : null} />
             </dl>
           </section>
         </div>

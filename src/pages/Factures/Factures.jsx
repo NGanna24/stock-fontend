@@ -6,13 +6,14 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from "react";
 import {
   Download, X, RefreshCw, FileText, Wallet, CreditCard, Building, Coins, Printer, Loader,
-  User, CheckCircle, AlertTriangle, ChevronLeft, ChevronRight, MoreVertical,
+  User, CheckCircle, AlertTriangle, ChevronLeft, ChevronRight, MoreVertical, MessageCircle,
 } from "lucide-react";
 import FactureService from "../../services/factureService";
 import CommandeVenteService from "../../services/commandeVenteService";
 import MagasinService from "../../services/magasinService";
 import { useUser } from "../../context/AuthContext";
 import FormatChoiceModal from "../../components/Facture/FormatChoiceModal";
+import EnvoiWhatsApp from "../../components/Facture/EnvoiWhatsApp";
 import { CATALOGUE_MODES, infoMode, libelleMode, useModesPaiement, useModeValide } from '../../config/modesPaiement';
 import "../Ventes/Ventes.css";
 import "./Factures.css";
@@ -209,7 +210,7 @@ const PaiementTag = ({ facture }) => {
   );
 };
 
-const RowMenu = ({ facture, onPrint, onDownload }) => {
+const RowMenu = ({ facture, onPrint, onDownload, onWhatsApp }) => {
   const [open, setOpen] = useState(false);
   const btnRef = useRef(null);
   return (
@@ -225,6 +226,9 @@ const RowMenu = ({ facture, onPrint, onDownload }) => {
         </button>
         <button type="button" role="menuitem" className="vt-menu-item" onClick={() => { setOpen(false); onDownload(facture); }}>
           <Download size={15} /><span>Télécharger…</span>
+        </button>
+        <button type="button" role="menuitem" className="vt-menu-item" onClick={() => { setOpen(false); onWhatsApp(facture); }}>
+          <MessageCircle size={15} /><span>Envoyer sur WhatsApp</span>
         </button>
       </AnchoredMenu>
     </>
@@ -670,7 +674,7 @@ const Factures = () => {
                           <button type="button" className="vt-btn vt-btn--sm" onClick={() => ouvrirDetail(f)}>Détails</button>
                           {preparing === f.id_facture
                             ? <span className="vt-iconbtn" aria-label="Préparation"><Loader size={16} className="vt-spin" /></span>
-                            : <RowMenu facture={f} onPrint={(x) => ouvrirFormat("print", x)} onDownload={(x) => ouvrirFormat("download", x)} />}
+                            : <RowMenu facture={f} onPrint={(x) => ouvrirFormat("print", x)} onDownload={(x) => ouvrirFormat("download", x)} onWhatsApp={(x) => ouvrirFormat("whatsapp", x)} />}
                         </div>
                       </td>
                     </tr>
@@ -821,6 +825,10 @@ const Factures = () => {
 
             <div className="vt-modal-foot">
               <div className="vt-foot-actions">
+                <button type="button" className="vt-btn" onClick={() => ouvrirFormat("whatsapp", detail)} disabled={preparing === detail.id_facture}
+                        title="Envoyer la facture en image sur le WhatsApp du client">
+                  <MessageCircle size={16} /> WhatsApp
+                </button>
                 <button type="button" className="vt-btn" onClick={() => ouvrirFormat("download", detail)} disabled={preparing === detail.id_facture}>
                   <Download size={16} /> Télécharger
                 </button>
@@ -902,8 +910,15 @@ const Factures = () => {
       )}
 
       {/* ---------- Choix Ticket / Facture A4 (+ aperçu avant impression) ---------- */}
+      <EnvoiWhatsApp
+        isOpen={formatChoice?.action === "whatsapp"}
+        factureData={formatChoice?.data}
+        onClose={() => setFormatChoice(null)}
+        onDone={() => showToast("Facture prête à envoyer sur WhatsApp", "success")}
+      />
+
       <FormatChoiceModal
-        isOpen={!!formatChoice}
+        isOpen={!!formatChoice && formatChoice.action !== "whatsapp"}
         factureData={formatChoice?.data}
         action={formatChoice?.action}
         onClose={() => setFormatChoice(null)}

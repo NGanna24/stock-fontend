@@ -12,6 +12,7 @@ import { Document, Page, Text, View, StyleSheet, Image } from '@react-pdf/render
 import { preparerFacture } from './FactureModeles';
 import CachetSignature from '../Documents/CachetSignature';
 import { montantEnLettres } from '../../utils/montantEnLettres';
+import { quantiteAvecUnite } from '../../utils/uniteFacture';
 
 const C = {
   encre: '#1C1917',
@@ -53,8 +54,8 @@ const STYLES = {
   td: { fontSize: 7.8, paddingVertical: 3, paddingHorizontal: 3 },
   sep: { borderRightWidth: 0.6, borderRightColor: C.trait },
   cR: { width: '14%' },
-  cD: { width: '41%' },
-  cQ: { width: '9%', textAlign: 'center' },
+  cD: { width: '36%' },
+  cQ: { width: '14%', textAlign: 'center' }, // « 2 Cartons »
   cP: { width: '17%', textAlign: 'right' },
   cM: { width: '19%', textAlign: 'right' },
 
@@ -93,6 +94,7 @@ export default function FactureA5PDF({ data, taille = 'A5' }) {
   const brutes = f.d.lignes || [];
   const lignes = f.lignes.map((l, i) => ({
     ...l,
+    index: i,
     ref: brutes[i]?.modele_nom || brutes[i]?.reference || '',
   }));
   const vides = Math.max(0, LIGNES_MIN - lignes.length);
@@ -150,7 +152,7 @@ export default function FactureA5PDF({ data, taille = 'A5' }) {
             <View key={l.numero} style={s.tr} wrap={false}>
               <Cellule style={s.cR}>{l.ref}</Cellule>
               <Cellule style={s.cD}>{l.nom}{l.remise ? ` (remise ${l.remise} %)` : ''}</Cellule>
-              <Cellule style={s.cQ}>{nombre(l.qte)}</Cellule>
+              <Cellule style={s.cQ}>{quantiteAvecUnite(l.qte, brutes[l.index] || {}, nombre)}</Cellule>
               <Cellule style={s.cP}>{nombre(l.prix)}</Cellule>
               <Cellule style={s.cM} dernier>{nombre(l.total)}</Cellule>
             </View>

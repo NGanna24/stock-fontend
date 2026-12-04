@@ -12,6 +12,7 @@ import { Document, Page, Text, View, StyleSheet, Image } from '@react-pdf/render
 import { libelleMode } from '../../config/modesPaiement';
 import { etatPaiement } from '../../config/documents';
 import CachetSignature from '../Documents/CachetSignature';
+import { quantiteAvecUnite } from '../../utils/uniteFacture';
 
 const isLocal =
   window.location.hostname === 'localhost' ||
@@ -51,8 +52,10 @@ export function preparerFacture(data) {
     const remise = parseFloat(l.remise || 0);
     return {
       numero: String(i + 1).padStart(2, '0'),
-      nom: [l.produit_nom || 'Produit', l.marque_nom].filter(Boolean).join(' - ') + (l.unite_symbole ? ` (${l.unite_symbole})` : ''),
+      nom: [l.produit_nom || 'Produit', l.marque_nom].filter(Boolean).join(' - '),
       qte, prix, remise, total: qte * prix * (1 - remise / 100),
+      // Colonne Qté : « 2 Cartons »
+      qteTexte: quantiteAvecUnite(qte, l),
     };
   });
   const total = parseFloat(d.montant_total || 0);
@@ -106,7 +109,7 @@ const m = StyleSheet.create({
   thead: { flexDirection: 'row', backgroundColor: C.orangeDoux, borderRadius: 8, paddingVertical: 8, paddingHorizontal: 8 },
   th: { fontSize: 8, fontWeight: 'bold', color: C.orange, letterSpacing: 0.5 },
   tr: { flexDirection: 'row', paddingVertical: 8, paddingHorizontal: 8, borderBottomWidth: 1, borderBottomColor: C.trait },
-  cN: { width: '7%' }, cD: { width: '45%' }, cP: { width: '17%', textAlign: 'right' }, cQ: { width: '10%', textAlign: 'center' }, cM: { width: '21%', textAlign: 'right' },
+  cN: { width: '7%' }, cD: { width: '41%' }, cP: { width: '17%', textAlign: 'right' }, cQ: { width: '14%', textAlign: 'center' }, cM: { width: '21%', textAlign: 'right' },
   gris: { color: C.gris },
   bas: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 18 },
   totaux: { width: '46%' },
@@ -172,7 +175,7 @@ export function FactureModerne({ data }) {
             <Text style={[m.cN, m.gris]}>{l.numero}</Text>
             <Text style={m.cD}>{l.nom}{l.remise ? ` (remise ${l.remise} %)` : ''}</Text>
             <Text style={m.cP}>{montant(l.prix)}</Text>
-            <Text style={m.cQ}>{l.qte}</Text>
+            <Text style={m.cQ}>{l.qteTexte}</Text>
             <Text style={[m.cM, { fontWeight: 'bold' }]}>{montant(l.total)}</Text>
           </View>
         ))}
@@ -227,7 +230,7 @@ const e = StyleSheet.create({
   thead: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: C.encre, paddingBottom: 6 },
   th: { fontSize: 7.5, letterSpacing: 1.5, color: C.gris },
   tr: { flexDirection: 'row', paddingVertical: 9, borderBottomWidth: 0.5, borderBottomColor: C.trait },
-  cN: { width: '7%' }, cD: { width: '47%' }, cP: { width: '17%', textAlign: 'right' }, cQ: { width: '9%', textAlign: 'center' }, cM: { width: '20%', textAlign: 'right' },
+  cN: { width: '7%' }, cD: { width: '42%' }, cP: { width: '17%', textAlign: 'right' }, cQ: { width: '14%', textAlign: 'center' }, cM: { width: '20%', textAlign: 'right' },
   totaux: { marginTop: 18, marginLeft: '50%' },
   totLigne: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 },
   totFinal: { flexDirection: 'row', justifyContent: 'space-between', paddingTop: 10, marginTop: 6, borderTopWidth: 1, borderTopColor: C.encre },
@@ -285,7 +288,7 @@ export function FactureEpure({ data }) {
             <Text style={[e.cN, { color: C.gris }]}>{l.numero}</Text>
             <Text style={e.cD}>{l.nom}{l.remise ? ` (remise ${l.remise} %)` : ''}</Text>
             <Text style={e.cP}>{montant(l.prix)}</Text>
-            <Text style={e.cQ}>{l.qte}</Text>
+            <Text style={e.cQ}>{l.qteTexte}</Text>
             <Text style={e.cM}>{montant(l.total)}</Text>
           </View>
         ))}
@@ -337,7 +340,7 @@ const k = StyleSheet.create({
   th: { fontSize: 7, fontWeight: 'bold', color: C.blanc },
   tr: { flexDirection: 'row', paddingVertical: 3.5, paddingHorizontal: 5 },
   trAlt: { backgroundColor: C.fond },
-  cN: { width: '6%' }, cD: { width: '50%' }, cP: { width: '16%', textAlign: 'right' }, cQ: { width: '9%', textAlign: 'center' }, cM: { width: '19%', textAlign: 'right' },
+  cN: { width: '6%' }, cD: { width: '45%' }, cP: { width: '16%', textAlign: 'right' }, cQ: { width: '14%', textAlign: 'center' }, cM: { width: '19%', textAlign: 'right' },
   bas: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 },
   cond: { flex: 1, fontSize: 7, color: C.gris, lineHeight: 1.4 },
   totaux: { width: '40%' },
@@ -387,7 +390,7 @@ export function FactureCompact({ data }) {
             <Text style={[k.cN, { color: C.gris }]}>{l.numero}</Text>
             <Text style={k.cD}>{l.nom}{l.remise ? ` (−${l.remise} %)` : ''}</Text>
             <Text style={k.cP}>{montant(l.prix)}</Text>
-            <Text style={k.cQ}>{l.qte}</Text>
+            <Text style={k.cQ}>{l.qteTexte}</Text>
             <Text style={k.cM}>{montant(l.total)}</Text>
           </View>
         ))}

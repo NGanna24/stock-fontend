@@ -6,7 +6,7 @@ import {
   Plus, Search, Eye, ChevronLeft, ChevronRight, Download, X, Check, RefreshCw,
   Grid, List, AlertTriangle, Trash2, Wallet, Loader, ChevronDown, CreditCard,
   Building, Coins, Printer, MoreVertical, Box, FileText, ShoppingBag,
-  CheckCircle, User, XCircle, Lock,
+  CheckCircle, User, XCircle, Lock, Clock, PauseCircle, MessageCircle,
 } from "lucide-react";
 import CommandeVenteService from "../../services/commandeVenteService";
 import CaisseService from "../../services/caisseService";
@@ -18,6 +18,7 @@ import { PAYS_TELEPHONE, analyserTelephone, formaterTelephone, indicatifParDefau
 import { useUser } from "../../context/AuthContext";
 import ConfirmModal from "../../components/ConfirmModal/ConfirmModal";
 import FormatChoiceModal from '../../components/Facture/FormatChoiceModal';
+import EnvoiWhatsApp from '../../components/Facture/EnvoiWhatsApp';
 import {
   useHorsLigne, estHorsLigne, estErreurReseau, verifierConnexion, preparer as preparerHorsLigne,
   memoriserMagasin, magasinHorsLigne, rechercherProduits as rechercherProduitsHL,
@@ -392,7 +393,7 @@ const StatutMenu = ({ commande, onSelect, updatingStatut, canManage, peutRembour
   );
 };
 
-const RowMenu = ({ commande, canPrint, canDelete, onPrint, onDelete }) => {
+const RowMenu = ({ commande, canPrint, canDelete, onPrint, onWhatsApp, onDelete }) => {
   const [open, setOpen] = useState(false);
   const btnRef = useRef(null);
   if (!canPrint && !canDelete) return null;
@@ -410,10 +411,15 @@ const RowMenu = ({ commande, canPrint, canDelete, onPrint, onDelete }) => {
       >
         <MoreVertical size={18} />
       </button>
-      <AnchoredMenu open={open} anchorRef={btnRef} onClose={() => setOpen(false)} width={180} align="right" estHeight={110}>
+      <AnchoredMenu open={open} anchorRef={btnRef} onClose={() => setOpen(false)} width={210} align="right" estHeight={150}>
         {canPrint && (
           <button type="button" role="menuitem" className="vt-menu-item" onClick={() => { setOpen(false); onPrint(commande); }}>
             <Printer size={15} /><span>Imprimer la facture</span>
+          </button>
+        )}
+        {canPrint && onWhatsApp && (
+          <button type="button" role="menuitem" className="vt-menu-item" onClick={() => { setOpen(false); onWhatsApp(commande); }}>
+            <MessageCircle size={15} /><span>Envoyer sur WhatsApp</span>
           </button>
         )}
         {canDelete && (
@@ -498,6 +504,16 @@ const Ventes = () => {
 
   // ---------- Formulaire de vente ----------
   const [formData, setFormData] = useState({ nomclient: "", telephone: "", lignes: [] });
+  // ---------- Ventes en attente (panier gardé sur le serveur, repris plus tard) ----------
+  const [venteAttenteId, setVenteAttenteId] = useState(null); // vente reprise depuis l'attente
+  const [ventesAttente, setVentesAttente] = useState([]);
+  const [showAttente, setShowAttente] = useState(false);
+  const [choixFermeture, setChoixFermeture] = useState(false);
+  const [miseEnAttente, setMiseEnAttente] = useState(false);
+  const [repriseEnCours, setRepriseEnCours] = useState(null);
+  const [supprAttente, setSupprAttente] = useState(null);
+  // Facture envoyée en image sur WhatsApp
+  const [factureWhatsApp, setFactureWhatsApp] = useState(null);
   const indicatifTel = indicatifChoisi || indicatifParDefaut(magasin, user);
   const analyseTel = formData.telephone.trim() ? analyserTelephone(formData.telephone, indicatifTel) : null;
   const telFormate = analyseTel?.norme ? formaterTelephone(formData.telephone, indicatifTel) : formData.telephone.trim();
@@ -1107,6 +1123,8 @@ const Ventes = () => {
 
   const ouvrirNouvelleVente = () => {
     setFormData({ nomclient: "", telephone: "", lignes: [] });
+    setVenteAttenteId(null);
+    setChoixFermeture(false);
     setIndicatifChoisi(null);
     setClientChoisi(null);
     resetComposer();
@@ -1120,6 +1138,136 @@ const Ventes = () => {
     setFactureGeneree(null);
     setError(null);
     setShowModal(true);
+  };
+
+  // ============================================================
+  // VENTES EN ATTENTE
+  // ============================================================
+  const chargerAttente = useCallback(async () => {
+    if (!token || estHorsLigne()) return;
+    try {
+      const res = await CommandeVenteService.listeAttente(token);
+      if (res.success) setVentesAttente(res.data || []);
+    } catch (err) {
+      console.error("Ventes en attente:", err);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    if (canManage) chargerAttente();
+  }, [canManage, chargerAttente]);
+
+  // Fermer la fenêtre de vente : avec des produits au panier, on demande quoi faire
+  const fermerVente = () => {
+    if (saving) return;
+    if (formData.lignes.length > 0) setChoixFermeture(true);
+    else setShowModal(false);
+  };
+
+  const viderVente = () => {
+    setFormData({ nomclient: "", telephone: "", lignes: [] });
+    setVenteAttenteId(null);
+    setClientChoisi(null);
+    setClientSearch("");
+    resetComposer();
+  };
+
+  const mettreEnAttente = async () => {
+    if (formData.lignes.length === 0 || miseEnAttente) return;
+    if (estHorsLigne()) {
+      showToast("Hors connexion : impossible de mettre la vente en attente. Terminez-la ou réessayez une fois reconnecté.", "error");
+      return;
+    }
+    setMiseEnAttente(true);
+    try {
+      const contenu = {
+        nomclient: formData.nomclient,
+        telephone: formData.telephone,
+        lignes: formData.lignes,
+        indicatif: indicatifChoisi || null,
+        client: clientChoisi || null,
+      };
+      const res = await CommandeVenteService.enregistrerAttente(token, venteAttenteId, contenu);
+      if (!res.success) throw new Error(res.message || "Impossible de mettre la vente en attente");
+      setChoixFermeture(false);
+      setShowModal(false);
+      viderVente();
+      showToast("Vente mise en attente. Reprenez-la avec le bouton « En attente ».", "success");
+      chargerAttente();
+    } catch (err) {
+      showToast(err.message || "Impossible de mettre la vente en attente", "error");
+    } finally {
+      setMiseEnAttente(false);
+    }
+  };
+
+  // Quitter sans garder : une vente reprise de l'attente est aussi retirée de la liste
+  const abandonnerVente = async () => {
+    const id = venteAttenteId;
+    setChoixFermeture(false);
+    setShowModal(false);
+    viderVente();
+    if (id) {
+      try {
+        await CommandeVenteService.supprimerAttente(token, id);
+      } catch (err) {
+        console.error("Suppression vente en attente:", err);
+      }
+      chargerAttente();
+    }
+  };
+
+  // Vente finalisée : elle n'est plus en attente
+  const terminerAttente = (id) => {
+    if (!id) return;
+    setVenteAttenteId(null);
+    CommandeVenteService.supprimerAttente(token, id)
+      .catch((err) => console.error("Suppression vente en attente:", err))
+      .finally(chargerAttente);
+  };
+
+  const reprendreAttente = async (v) => {
+    if (repriseEnCours) return;
+    if (showModal && formData.lignes.length > 0) {
+      showToast("Terminez ou mettez en attente la vente ouverte avant d'en reprendre une autre.", "warning");
+      return;
+    }
+    const etat = caisseBloque ? await chargerCaisse() : caisse;
+    if (etat && etat.obligatoire && !etat.ouverte && !estHorsLigne()) {
+      setShowAttente(false);
+      demanderOuvertureCaisse(null, etat.fond);
+      showToast("Ouvrez la caisse, puis reprenez la vente en attente.", "warning");
+      return;
+    }
+    setRepriseEnCours(v.id_vente_attente);
+    try {
+      const res = await CommandeVenteService.detailAttente(token, v.id_vente_attente);
+      const c = res?.data?.contenu;
+      if (!res.success || !c || !Array.isArray(c.lignes)) throw new Error(res?.message || "Vente en attente illisible");
+      ouvrirNouvelleVente();
+      setFormData({ nomclient: c.nomclient || "", telephone: c.telephone || "", lignes: c.lignes });
+      setIndicatifChoisi(c.indicatif || null);
+      setClientChoisi(c.client || null);
+      setClientSearch(c.nomclient || "");
+      setVenteAttenteId(v.id_vente_attente);
+      setShowAttente(false);
+    } catch (err) {
+      showToast(err.message || "Impossible de reprendre cette vente", "error");
+      chargerAttente();
+    } finally {
+      setRepriseEnCours(null);
+    }
+  };
+
+  const supprimerAttente = async (v) => {
+    try {
+      await CommandeVenteService.supprimerAttente(token, v.id_vente_attente);
+      setSupprAttente(null);
+      showToast("Vente en attente supprimée", "success");
+    } catch (err) {
+      showToast(err.message || "Suppression impossible", "error");
+    }
+    chargerAttente();
   };
 
   const handleView = async (commande) => {
@@ -1173,7 +1321,7 @@ const Ventes = () => {
     setAnnulationAConfirmer(null);
   };
 
-  const handleImprimerDepuisListe = async (commande) => {
+  const handleImprimerDepuisListe = async (commande, mode = "print") => {
     try {
       const res = await CommandeVenteService.getCommandeById(token, commande.id_commande);
       if (!res.success) {
@@ -1181,12 +1329,17 @@ const Ventes = () => {
         return;
       }
       // Comme après une vente : on demande Ticket ou Facture A4 (avec aperçu)
-      setFactureAImprimer({
+      const donnees = {
         ...res.data,
         lignes: mapLignesFacture(res.data.lignes),
         magasin: magasin || null,
         utilisateur_nom: res.data.utilisateur_nom || user?.fullname || "",
-      });
+      };
+      if (mode === "whatsapp") {
+        setFactureWhatsApp(donnees);
+        return;
+      }
+      setFactureAImprimer(donnees);
       setFormatChoiceAction("print");
       setShowFormatChoice(true);
     } catch (err) {
@@ -1241,6 +1394,7 @@ const Ventes = () => {
       montant_total: vente.montant_total,
     });
     setShowModal(false);
+    terminerAttente(venteAttenteId); // vendue : retirée des ventes en attente
     setShowFactureModal(true);
     showToast(`Vente ${vente.numero_provisoire} gardée sur l'appareil : elle sera envoyée au retour d'internet`, "info");
   };
@@ -1338,6 +1492,7 @@ const Ventes = () => {
       setFactureGeneree(facture);
       setCommandeEnCours(commande);
       setShowModal(false);
+      terminerAttente(venteAttenteId); // vendue : retirée des ventes en attente
       setShowFactureModal(true);
 
       loadCommandes();
@@ -1712,6 +1867,7 @@ const Ventes = () => {
         canPrint={!!commande.id_facture}
         canDelete={canManage && peutAnnuler}
         onPrint={handleImprimerDepuisListe}
+        onWhatsApp={(c) => handleImprimerDepuisListe(c, "whatsapp")}
         onDelete={confirmDelete}
       />
     </div>
@@ -1917,6 +2073,17 @@ const renderListView = () => (
             <RefreshCw size={16} className={loading ? "vt-spin" : ""} />
           </button>
           {canManage && (
+            <button
+              type="button"
+              className="vt-btn"
+              onClick={() => { chargerAttente(); setShowAttente(true); }}
+              title="Ventes commencées et gardées pour plus tard"
+            >
+              <Clock size={16} /> En attente
+              {ventesAttente.length > 0 && <span className="vt-attente-compte">{ventesAttente.length}</span>}
+            </button>
+          )}
+          {canManage && (
             <button type="button" className="vt-btn vt-btn--primary" onClick={handleAdd}>
               <Plus size={16} /> Nouvelle vente
             </button>
@@ -2056,14 +2223,14 @@ const renderListView = () => (
           size="sale"
           busy={saving}
           labelledBy="vt-sale-title"
-          dismissable={!saving && !alertModal.isOpen && formData.lignes.length === 0}
-          onClose={() => setShowModal(false)}
+          dismissable={!saving && !alertModal.isOpen && !choixFermeture && formData.lignes.length === 0}
+          onClose={fermerVente}
         >
           <ModalHead
             id="vt-sale-title"
-            title="Nouvelle vente"
-            sub="Le ticket se remplit à droite au fur et à mesure"
-            onClose={() => setShowModal(false)}
+            title={venteAttenteId ? "Vente reprise" : "Nouvelle vente"}
+            sub={venteAttenteId ? "Reprise depuis les ventes en attente" : "Le ticket se remplit à droite au fur et à mesure"}
+            onClose={fermerVente}
             disabled={saving}
           />
 
@@ -2472,8 +2639,18 @@ const renderListView = () => (
               {manques.length > 0 ? `Il manque ${manques.join(", ")}.` : "La vente est prête à être facturée."}
             </p>
             <div className="vt-foot-actions">
-              <button type="button" className="vt-btn" onClick={() => setShowModal(false)} disabled={saving}>
+              <button type="button" className="vt-btn" onClick={fermerVente} disabled={saving}>
                 Annuler
+              </button>
+              <button
+                type="button"
+                className="vt-btn"
+                onClick={mettreEnAttente}
+                disabled={saving || miseEnAttente || formData.lignes.length === 0}
+                title="Garder ce panier pour terminer la vente plus tard"
+              >
+                {miseEnAttente ? <Loader size={16} className="vt-spin" /> : <PauseCircle size={16} />}
+                Mettre en attente
               </button>
               <button
                 type="button"
@@ -2485,6 +2662,105 @@ const renderListView = () => (
                 {saving ? "Enregistrement" : "Générer la facture"}
               </button>
             </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* ============================================================
+          QUITTER UNE VENTE COMMENCÉE
+          ============================================================ */}
+      {showModal && choixFermeture && (
+        <Modal size="md" labelledBy="vt-quitter-title" busy={miseEnAttente} onClose={() => !miseEnAttente && setChoixFermeture(false)}>
+          <ModalHead
+            id="vt-quitter-title"
+            title="Quitter cette vente ?"
+            sub={`Le panier contient ${formData.lignes.length} produit${formData.lignes.length > 1 ? "s" : ""} (${formatMontant(calculerTotal())}).`}
+            onClose={() => setChoixFermeture(false)}
+            disabled={miseEnAttente}
+          />
+          <div className="vt-modal-body">
+            <p className="vt-attente-aide">
+              Mettez-la en attente pour la terminer plus tard : rien n'est vendu ni retiré du stock avant la facture.
+            </p>
+          </div>
+          <div className="vt-modal-foot vt-modal-foot--end">
+            <button type="button" className="vt-btn" onClick={() => setChoixFermeture(false)} disabled={miseEnAttente}>
+              Continuer la vente
+            </button>
+            <button type="button" className="vt-btn vt-btn--danger" onClick={abandonnerVente} disabled={miseEnAttente}>
+              <Trash2 size={16} /> Supprimer la vente
+            </button>
+            <button type="button" className="vt-btn vt-btn--primary" onClick={mettreEnAttente} disabled={miseEnAttente}>
+              {miseEnAttente ? <Loader size={16} className="vt-spin" /> : <PauseCircle size={16} />}
+              Mettre en attente
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {/* ============================================================
+          VENTES EN ATTENTE
+          ============================================================ */}
+      {showAttente && (
+        <Modal size="md" labelledBy="vt-attente-title" onClose={() => { setShowAttente(false); setSupprAttente(null); }}>
+          <ModalHead
+            id="vt-attente-title"
+            title="Ventes en attente"
+            sub="Ventes commencées et gardées pour plus tard, sur tous les postes de la boutique"
+            onClose={() => { setShowAttente(false); setSupprAttente(null); }}
+          />
+          <div className="vt-modal-body">
+            {ventesAttente.length === 0 ? (
+              <div className="vt-attente-vide">
+                <Clock size={22} />
+                <p>Aucune vente en attente.</p>
+                <small>Dans une vente, « Mettre en attente » garde le panier pour plus tard.</small>
+              </div>
+            ) : (
+              <ol className="vt-attente-liste">
+                {ventesAttente.map((v, i) => (
+                  <li key={v.id_vente_attente} className="vt-attente-ligne">
+                    <span className="vt-attente-num">{i + 1}</span>
+                    <div className="vt-attente-info">
+                      <strong>{v.nomclient || "Client non saisi"}</strong>
+                      <small>
+                        {v.nb_lignes} produit{v.nb_lignes > 1 ? "s" : ""} · {formatMontant(v.montant)}
+                        {v.auteur ? ` · par ${v.auteur}` : ""}
+                        {v.date_maj ? ` · ${new Date(v.date_maj).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}` : ""}
+                      </small>
+                    </div>
+                    {supprAttente === v.id_vente_attente ? (
+                      <div className="vt-attente-actions">
+                        <span className="vt-attente-confirm">Supprimer ?</span>
+                        <button type="button" className="vt-btn vt-btn--sm" onClick={() => setSupprAttente(null)}>Non</button>
+                        <button type="button" className="vt-btn vt-btn--sm vt-btn--danger" onClick={() => supprimerAttente(v)}>Oui</button>
+                      </div>
+                    ) : (
+                      <div className="vt-attente-actions">
+                        <button
+                          type="button"
+                          className="vt-iconbtn"
+                          onClick={() => setSupprAttente(v.id_vente_attente)}
+                          aria-label={`Supprimer la vente en attente de ${v.nomclient || "client"}`}
+                          title="Supprimer"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                        <button
+                          type="button"
+                          className="vt-btn vt-btn--sm vt-btn--primary"
+                          onClick={() => reprendreAttente(v)}
+                          disabled={!!repriseEnCours}
+                        >
+                          {repriseEnCours === v.id_vente_attente ? <Loader size={14} className="vt-spin" /> : null}
+                          Reprendre
+                        </button>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            )}
           </div>
         </Modal>
       )}
@@ -2758,6 +3034,17 @@ const renderListView = () => (
                   </button>
                 </>
               )}
+
+              <button
+                type="button"
+                className="vt-btn"
+                onClick={() => setFactureWhatsApp(factureGeneree)}
+                disabled={!factureGeneree}
+                title="Envoyer la facture en image sur le WhatsApp du client"
+              >
+                <MessageCircle size={16} />
+                WhatsApp
+              </button>
 
               <button
                 type="button"
@@ -3063,6 +3350,14 @@ const renderListView = () => (
           </button>
         </div>
       )}
+
+      {/* ---------- Facture en image sur WhatsApp ---------- */}
+      <EnvoiWhatsApp
+        isOpen={!!factureWhatsApp}
+        factureData={factureWhatsApp}
+        onClose={() => setFactureWhatsApp(null)}
+        onDone={() => showToast("Facture prête à envoyer sur WhatsApp", "success")}
+      />
 
       {/* ---------- Choix du format ---------- */}
       <FormatChoiceModal

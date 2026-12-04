@@ -41,6 +41,9 @@ const INITIAL_FILTERS = {
 
 const ITEMS_PER_PAGE = 10;
 const num = (v) => Number(v || 0);
+// Prix en FCFA : jamais de décimales (« 1500.00 » de la base devient « 1500 »)
+const prixEntier = (v) => (v === null || v === undefined || v === "" ? "" : String(Math.round(Number(v) || 0)));
+const versPrix = (v) => Math.round(parseFloat(v) || 0);
 
 const formatPrice = (value) =>
   num(value).toLocaleString("fr-FR", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
@@ -380,7 +383,10 @@ const Produits = () => {
   }, [formData.id_unite, unites]);
 
   const handleInputChange = (e) => {
-    const { name, value } = e.target;
+    const { name } = e.target;
+    let { value } = e.target;
+    // Prix : chiffres seulement (pas de virgule ni de point en FCFA)
+    if (name === "prix_achat" || name === "prix_vente") value = String(value).replace(/[^\d]/g, "");
     setFormData((prev) => ({ ...prev, [name]: value }));
     if (name === "nom" || name === "id_modele") setDuplicateWarning(null);
   };
@@ -394,8 +400,10 @@ const Produits = () => {
       },
     ]);
 
-  const handleUniteVenteChange = (index, field, value) =>
+  const handleUniteVenteChange = (index, field, brut) => {
+    const value = field === "prix_achat" || field === "prix_vente" ? String(brut).replace(/[^\d]/g, "") : brut;
     setUnitesVente((prev) => prev.map((u, i) => (i === index ? { ...u, [field]: value } : u)));
+  };
 
   const handleRemoveUniteVente = (index) =>
     setUnitesVente((prev) => {
@@ -435,12 +443,6 @@ const Produits = () => {
     setShowModal(true);
   };
 
-  const uniteBaseParDefaut = (produit) => ({
-    id_unite_vente: null, nom: produit.unite_nom || "Unité", quantite_base: 1,
-    prix_vente: produit.prix_vente || 0, prix_achat: produit.prix_achat || 0,
-    est_principal: true, isNew: true, isDeleted: false,
-  });
-
   const handleEdit = async (produit) => {
     if (opening) return;
     setOpening(true);
@@ -450,7 +452,7 @@ const Produits = () => {
       nom: produit.nom || "", description: produit.description || "",
       id_fournisseur: produit.id_fournisseur || "", id_categorie: produit.id_categorie || "",
       id_marque: produit.id_marque || "", id_modele: produit.id_modele || "", id_unite: produit.id_unite || "",
-      prix_achat: produit.prix_achat ?? "", prix_vente: produit.prix_vente ?? "",
+      prix_achat: prixEntier(produit.prix_achat), prix_vente: prixEntier(produit.prix_vente),
       quantite_stock: produit.quantite_stock ?? "", quantite_minimale: produit.quantite_minimale ?? "",
       quantite_maximale: produit.quantite_maximale ?? "", emplacement: produit.emplacement || "",
       rayon: produit.rayon || "", etagere: produit.etagere || "",
@@ -462,15 +464,15 @@ const Produits = () => {
         setUnitesVente(
           res.data.map((u) => ({
             id_unite_vente: u.id_unite_vente, nom: u.nom, quantite_base: u.quantite_base,
-            prix_vente: u.prix_vente, prix_achat: u.prix_achat || 0,
+            prix_vente: prixEntier(u.prix_vente), prix_achat: prixEntier(u.prix_achat || 0),
             est_principal: u.est_principal === 1 || u.est_principal === true,
             isNew: false, isDeleted: false,
           }))
         );
-      } else setUnitesVente([uniteBaseParDefaut(produit)]);
+      } else setUnitesVente([]); // produit sans unité de vente : on n'en ajoute aucune
     } catch (err) {
       console.error("❌ LoadUnitesVente:", err);
-      setUnitesVente([uniteBaseParDefaut(produit)]);
+      setUnitesVente([]);
     } finally {
       setOpening(false);
     }
@@ -486,8 +488,8 @@ const Produits = () => {
         id_unite_vente: u.id_unite_vente || null,
         nom: u.nom.trim(),
         quantite_base: parseFloat(u.quantite_base) || 1,
-        prix_vente: parseFloat(u.prix_vente) || 0,
-        prix_achat: parseFloat(u.prix_achat) || 0,
+        prix_vente: versPrix(u.prix_vente),
+        prix_achat: versPrix(u.prix_achat),
         est_principal: u.est_principal,
       })),
       unites_vente_deleted: unitesVente.filter((u) => u.isDeleted && u.id_unite_vente).map((u) => u.id_unite_vente),
@@ -500,8 +502,8 @@ const Produits = () => {
     ...reste,
     nom: formData.nom.trim(),
     description: formData.description?.trim() || "",
-    prix_achat: parseFloat(formData.prix_achat) || 0,
-    prix_vente: parseFloat(formData.prix_vente) || 0,
+    prix_achat: versPrix(formData.prix_achat),
+    prix_vente: versPrix(formData.prix_vente),
     id_fournisseur: formData.id_fournisseur || null,
     id_categorie: formData.id_categorie || null,
     id_marque: formData.id_marque || null,
@@ -944,10 +946,10 @@ const renderTable = () => (
               <input type="number" name="stockMax" value={filters.stockMax} onChange={handleFilterChange} placeholder="Max" min="0" />
             </label>
             <label className="pr-f"><span>Prix min (FCFA)</span>
-              <input type="number" name="prixMin" value={filters.prixMin} onChange={handleFilterChange} placeholder="Min" min="0" step="0.01" />
+              <input type="number" name="prixMin" value={filters.prixMin} onChange={handleFilterChange} placeholder="Min" min="0" step="1" />
             </label>
             <label className="pr-f"><span>Prix max (FCFA)</span>
-              <input type="number" name="prixMax" value={filters.prixMax} onChange={handleFilterChange} placeholder="Max" min="0" step="0.01" />
+              <input type="number" name="prixMax" value={filters.prixMax} onChange={handleFilterChange} placeholder="Max" min="0" step="1" />
             </label>
           </div>
           <div className="pr-filters-foot">
@@ -1105,12 +1107,12 @@ const renderTable = () => (
                       <div className="pr-grid2">
                         <div className="pr-field">
                           <label className="pr-lbl" htmlFor="pr-pa">Prix d'achat</label>
-                          <input id="pr-pa" className="pr-input" type="number" name="prix_achat" value={formData.prix_achat} onChange={handleInputChange} placeholder="0" step="0.01" min="0" disabled={saving} />
+                          <input id="pr-pa" className="pr-input" type="number" name="prix_achat" value={formData.prix_achat} onChange={handleInputChange} placeholder="0" step="1" min="0" disabled={saving} />
                           <small className="pr-hint">Prix proposé par le fournisseur</small>
                         </div>
                         <div className="pr-field">
                           <label className="pr-lbl" htmlFor="pr-pv">Prix de vente</label>
-                          <input id="pr-pv" className="pr-input" type="number" name="prix_vente" value={formData.prix_vente} onChange={handleInputChange} placeholder="0" step="0.01" min="0" disabled={saving} />
+                          <input id="pr-pv" className="pr-input" type="number" name="prix_vente" value={formData.prix_vente} onChange={handleInputChange} placeholder="0" step="1" min="0" disabled={saving} />
                           <small className="pr-hint">Prix par défaut, en unité de base</small>
                         </div>
                       </div>
@@ -1141,8 +1143,8 @@ const renderTable = () => (
                                 <input type="radio" name="unite_principale" className="pr-radio" checked={!!u.est_principal} onChange={() => handleSetUnitePrincipale(index)} disabled={saving} title="Définir comme principale" aria-label="Unité principale" />
                                 <input className="pr-input pr-input--sm" type="text" value={u.nom} onChange={(e) => handleUniteVenteChange(index, "nom", e.target.value)} placeholder="Ex : Carton" disabled={saving} maxLength={50} aria-label="Nom de l'unité" />
                                 <input className="pr-input pr-input--sm" type="number" value={u.quantite_base} onChange={(e) => handleUniteVenteChange(index, "quantite_base", e.target.value)} placeholder="12" min="1" step="1" disabled={saving} aria-label="Quantité de base" />
-                                <input className="pr-input pr-input--sm" type="number" value={u.prix_achat} onChange={(e) => handleUniteVenteChange(index, "prix_achat", e.target.value)} placeholder="0" min="0" step="0.01" disabled={saving} aria-label="Prix d'achat" />
-                                <input className="pr-input pr-input--sm" type="number" value={u.prix_vente} onChange={(e) => handleUniteVenteChange(index, "prix_vente", e.target.value)} placeholder="0" min="0" step="0.01" disabled={saving} aria-label="Prix de vente" />
+                                <input className="pr-input pr-input--sm" type="number" value={u.prix_achat} onChange={(e) => handleUniteVenteChange(index, "prix_achat", e.target.value)} placeholder="0" min="0" step="1" disabled={saving} aria-label="Prix d'achat" />
+                                <input className="pr-input pr-input--sm" type="number" value={u.prix_vente} onChange={(e) => handleUniteVenteChange(index, "prix_vente", e.target.value)} placeholder="0" min="0" step="1" disabled={saving} aria-label="Prix de vente" />
                                 <button type="button" className="pr-ibtn pr-ibtn--no" onClick={() => handleRemoveUniteVente(index)} disabled={saving} title="Retirer" aria-label="Retirer l'unité"><Trash2 size={15} /></button>
                               </div>
                             );

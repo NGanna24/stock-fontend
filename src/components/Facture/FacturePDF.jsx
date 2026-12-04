@@ -6,6 +6,7 @@ import { etatPaiement, modeleFacture } from '../../config/documents';
 import { FactureModerne, FactureEpure, FactureCompact } from './FactureModeles';
 import FactureA5PDF from './FactureA5PDF';
 import CachetSignature from '../Documents/CachetSignature';
+import { quantiteAvecUnite } from '../../utils/uniteFacture';
 
 // ============================================================
 // FONTS
@@ -656,13 +657,12 @@ const FactureClassique = ({ data }) => {
                                     <Text style={[styles.colDesc, styles.tableCellText]}>
                                         {ligne.produit_nom || 'Produit'}
                                         {ligne.marque_nom && ` - ${ligne.marque_nom}`}
-                                        {ligne.unite_symbole && ` (${ligne.unite_symbole})`}
                                     </Text>
                                     <Text style={[styles.colPrice, styles.tableCellText]}>
                                         {formatMontant(prix)}
                                     </Text>
                                     <Text style={[styles.colQty, styles.tableCellText]}>
-                                        {qte}
+                                        {quantiteAvecUnite(qte, ligne)}
                                     </Text>
                                     <Text style={[styles.colAmount, styles.tableCellText]}>
                                         {formatMontant(totalApresRemise)}

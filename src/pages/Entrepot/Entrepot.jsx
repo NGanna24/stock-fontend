@@ -37,6 +37,9 @@ import { createPortal } from 'react-dom';
 import './Entrepot.css';
 import './EntrepotPro.css';
 
+// Prix en FCFA : jamais de décimales (« 1500.00 » de la base devient « 1500 »)
+const prixEntier = (v) => (v === null || v === undefined || v === "" ? "" : String(Math.round(Number(v) || 0)));
+
 /* ============================================================
    Helpers
    ============================================================ */
@@ -376,8 +379,8 @@ function ModalAddProduit({ token, entrepotId, produit, onClose, onAdded, onError
             id_marque: produit.id_marque || "",
             id_modele: produit.id_modele || "",
             id_unite: produit.id_unite || "",
-            prix_achat: produit.prix_achat ?? "",
-            prix_vente: produit.prix_vente ?? "",
+            prix_achat: prixEntier(produit.prix_achat),
+            prix_vente: prixEntier(produit.prix_vente),
             quantite_stock: produit.quantite_stock ?? "",
             quantite_minimale: produit.quantite_minimale ?? "",
             quantite_maximale: produit.quantite_maximale ?? "",
@@ -395,28 +398,22 @@ function ModalAddProduit({ token, entrepotId, produit, onClose, onAdded, onError
                     id_unite_vente: u.id_unite_vente,
                     nom: u.nom,
                     quantite_base: u.quantite_base,
-                    prix_vente: u.prix_vente,
-                    prix_achat: u.prix_achat || 0,
+                    prix_vente: prixEntier(u.prix_vente),
+                    prix_achat: prixEntier(u.prix_achat || 0),
                     est_principal: !!u.est_principal,
                     isNew: false,
                     isDeleted: false,
                 }))
-                : [{
-                    id_unite_vente: null,
-                    nom: produit.unite_nom || "Unité",
-                    quantite_base: 1,
-                    prix_vente: produit.prix_vente || 0,
-                    prix_achat: produit.prix_achat || 0,
-                    est_principal: true,
-                    isNew: true,
-                    isDeleted: false,
-                }]
+                : [] // produit sans unité de vente : on n'en ajoute aucune
         );
     }, [produit]);
 
     /* ---- Gestion champs ---- */
     const handleInputChange = (e) => {
-        const { name, value } = e.target;
+        const { name } = e.target;
+        let { value } = e.target;
+        // Prix : chiffres seulement (pas de virgule ni de point en FCFA)
+        if (name === "prix_achat" || name === "prix_vente") value = String(value).replace(/[^\d]/g, "");
         setFormData((prev) => ({ ...prev, [name]: value }));
         if (name === "nom" || name === "id_modele" || name === "id_marque") setDuplicateWarning(null);
     };
@@ -436,8 +433,10 @@ function ModalAddProduit({ token, entrepotId, produit, onClose, onAdded, onError
             },
         ]);
 
-    const handleUniteVenteChange = (index, field, value) =>
+    const handleUniteVenteChange = (index, field, brut) => {
+        const value = field === "prix_achat" || field === "prix_vente" ? String(brut).replace(/[^\d]/g, "") : brut;
         setUnitesVente((prev) => prev.map((u, i) => (i === index ? { ...u, [field]: value } : u)));
+    };
 
     const handleRemoveUniteVente = (index) =>
         setUnitesVente((prev) => {
@@ -467,8 +466,8 @@ function ModalAddProduit({ token, entrepotId, produit, onClose, onAdded, onError
                 id_unite_vente: u.id_unite_vente || null,
                 nom: u.nom.trim(),
                 quantite_base: parseFloat(u.quantite_base) || 1,
-                prix_vente: parseFloat(u.prix_vente) || 0,
-                prix_achat: parseFloat(u.prix_achat) || 0,
+                prix_vente: Math.round(parseFloat(u.prix_vente) || 0),
+                prix_achat: Math.round(parseFloat(u.prix_achat) || 0),
                 est_principal: u.est_principal,
             })),
             unites_vente_deleted: unitesVente
@@ -485,8 +484,8 @@ function ModalAddProduit({ token, entrepotId, produit, onClose, onAdded, onError
         id_marque: formData.id_marque || null,
         id_modele: formData.id_modele || null,
         id_unite: formData.id_unite || null,
-        prix_achat: parseFloat(formData.prix_achat) || 0,
-        prix_vente: parseFloat(formData.prix_vente) || 0,
+        prix_achat: Math.round(parseFloat(formData.prix_achat) || 0),
+        prix_vente: Math.round(parseFloat(formData.prix_vente) || 0),
     });
 
     const buildStockFields = () => ({
@@ -801,11 +800,11 @@ function ModalAddProduit({ token, entrepotId, produit, onClose, onAdded, onError
                                     <div className="ep-grid2">
                                         <div className="ep-field">
                                             <label className="ep-lbl">Prix d'achat</label>
-                                            <input className="ep-input" type="number" name="prix_achat" value={formData.prix_achat} onChange={handleInputChange} placeholder="0" step="0.01" min="0" disabled={saving} />
+                                            <input className="ep-input" type="number" name="prix_achat" value={formData.prix_achat} onChange={handleInputChange} placeholder="0" step="1" min="0" disabled={saving} />
                                         </div>
                                         <div className="ep-field">
                                             <label className="ep-lbl">Prix de vente</label>
-                                            <input className="ep-input" type="number" name="prix_vente" value={formData.prix_vente} onChange={handleInputChange} placeholder="0" step="0.01" min="0" disabled={saving} />
+                                            <input className="ep-input" type="number" name="prix_vente" value={formData.prix_vente} onChange={handleInputChange} placeholder="0" step="1" min="0" disabled={saving} />
                                         </div>
                                     </div>
                                 </section>
@@ -835,8 +834,8 @@ function ModalAddProduit({ token, entrepotId, produit, onClose, onAdded, onError
                                                         <input type="radio" className="ep-radio" checked={!!u.est_principal} onChange={() => handleSetUnitePrincipale(index)} disabled={saving} aria-label="Unité principale" />
                                                         <input className="ep-input ep-input--sm" type="text" value={u.nom} onChange={(e) => handleUniteVenteChange(index, "nom", e.target.value)} placeholder="Ex : Carton" disabled={saving} maxLength={50} aria-label="Nom" />
                                                         <input className="ep-input ep-input--sm" type="number" value={u.quantite_base} onChange={(e) => handleUniteVenteChange(index, "quantite_base", e.target.value)} placeholder="12" min="1" step="1" disabled={saving} aria-label="Quantité de base" />
-                                                        <input className="ep-input ep-input--sm" type="number" value={u.prix_achat} onChange={(e) => handleUniteVenteChange(index, "prix_achat", e.target.value)} placeholder="0" min="0" step="0.01" disabled={saving} aria-label="Prix d'achat" />
-                                                        <input className="ep-input ep-input--sm" type="number" value={u.prix_vente} onChange={(e) => handleUniteVenteChange(index, "prix_vente", e.target.value)} placeholder="0" min="0" step="0.01" disabled={saving} aria-label="Prix de vente" />
+                                                        <input className="ep-input ep-input--sm" type="number" value={u.prix_achat} onChange={(e) => handleUniteVenteChange(index, "prix_achat", e.target.value)} placeholder="0" min="0" step="1" disabled={saving} aria-label="Prix d'achat" />
+                                                        <input className="ep-input ep-input--sm" type="number" value={u.prix_vente} onChange={(e) => handleUniteVenteChange(index, "prix_vente", e.target.value)} placeholder="0" min="0" step="1" disabled={saving} aria-label="Prix de vente" />
                                                         <button type="button" className="ep-ibtn ep-ibtn--no" onClick={() => handleRemoveUniteVente(index)} disabled={saving} title="Retirer" aria-label="Retirer l'unité">
                                                             <Trash2 size={15} />
                                                         </button>

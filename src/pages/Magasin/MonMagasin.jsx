@@ -13,6 +13,7 @@ import MagasinService from "../../services/magasinService";
 import API_URL from "../../config/api";
 import { useUser } from "../../context/AuthContext";
 import "./MonMagasin.css";
+import { choixRegimes } from '../../config/regimesFiscaux';
 
 // ==================== ÉTAT INITIAL ====================
 const INITIAL_FORM = {
@@ -41,12 +42,6 @@ const INITIAL_FORM = {
   regime_fiscal: ''
 };
 
-const REGIMES_FISCAUX = [
-  { value: '', label: 'Non défini' },
-  { value: 'forfait', label: 'Forfait' },
-  { value: 'simplifie', label: 'Simplifié' },
-  { value: 'reel', label: 'Réel' },
-];
 
 const MAX_LOGO_SIZE = 2 * 1024 * 1024;
 const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/svg+xml'];
@@ -1169,7 +1164,7 @@ const gateGetPosition = async () => {
                         onBlur={handleBlur}
                         disabled={saving}
                       >
-                        {REGIMES_FISCAUX.map(r => (
+                        {choixRegimes(formData.regime_fiscal).map(r => (
                           <option key={r.value} value={r.value}>{r.label}</option>
                         ))}
                       </select>
@@ -1325,4 +1320,4 @@ const GeoGateOverlay = ({ status, message, loading, onConfirm }) => {
 };
 
 
-export default MonMagasin;
+export default MonMagasin;
