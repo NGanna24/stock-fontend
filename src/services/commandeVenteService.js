@@ -290,7 +290,8 @@ static async getFactureByCommande(token, idCommande) {
     static handleError(error) {
         if (error.response) {
             const message = error.response.data?.message || error.response.statusText || 'Erreur serveur';
-            return new Error(message);
+            // status et code gardés : ex. 409 CAISSE_FERMEE quand la caisse doit être ouverte pour vendre
+            return Object.assign(new Error(message), { status: error.response.status, code: error.response.data?.code });
         } else if (error.request) {
             return new Error('Impossible de contacter le serveur. Vérifiez votre connexion.');
         } else {
@@ -321,4 +322,4 @@ static async searchClients(token, q, limit = 10) {
 }
 }
 
-export default CommandeVenteService;
+export default CommandeVenteService;

@@ -10,7 +10,7 @@ import { useNouveauDepuisMenu } from '../../components/Bureau/MenuBureau';
 import {
     Plus, Download, RefreshCw, X, Check, Loader, Pencil, Trash2, AlertTriangle,
     ChevronLeft, ChevronRight, Wallet, Tags, CalendarClock, Coins, CreditCard,
-    Building, FileText, Smartphone, TrendingUp, TrendingDown, Info,
+    Building, FileText, Smartphone, TrendingUp, TrendingDown, Info, Paperclip, Camera,
 } from 'lucide-react';
 import DepenseService from '../../services/depenseService';
 import { useUser } from '../../context/AuthContext';
@@ -171,6 +171,123 @@ const DEPENSE_VIDE = {
     mode_paiement: 'especes', reference: '', note: '',
 };
 
+// ============================================================
+// REÇU : photo (réduite avant l'envoi) ou PDF, 5 Mo maximum
+// ============================================================
+const RECU_MAX = 5 * 1024 * 1024;
+
+/** Réduit une photo à 1600 px de côté en JPEG : un reçu reste lisible et pèse ~200 Ko au lieu de 3 à 5 Mo. */
+async function compresserImage(fichier) {
+    if (!fichier?.type?.startsWith('image/') || fichier.size < 400 * 1024) return fichier;
+    try {
+        const url = URL.createObjectURL(fichier);
+        const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = url; });
+        const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * k);
+        canvas.height = Math.round(img.height * k);
+        canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(url);
+        const blob = await new Promise((ok) => canvas.toBlob(ok, 'image/jpeg', 0.78));
+        if (!blob || blob.size >= fichier.size) return fichier;
+        return new File([blob], (fichier.name || 'recu').replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+    } catch {
+        return fichier; // image illisible par le navigateur : on envoie l'original
+    }
+}
+
+/** Choix du reçu dans la fenêtre de saisie */
+function ChampRecu({ fichier, dejaJoint, retirer, onFichier, onRetirer, disabled }) {
+    const champ = useRef(null);
+    const [apercu, setApercu] = useState(null);
+    const [prep, setPrep] = useState(false);
+    const [err, setErr] = useState(null);
+    useEffect(() => {
+        if (!fichier || !fichier.type.startsWith('image/')) { setApercu(null); return undefined; }
+        const u = URL.createObjectURL(fichier);
+        setApercu(u);
+        return () => URL.revokeObjectURL(u);
+    }, [fichier]);
+
+    const choisir = async (e) => {
+        const f = e.target.files?.[0];
+        e.target.value = '';
+        if (!f) return;
+        setErr(null);
+        if (!/^image\/(jpeg|png|webp)$/.test(f.type) && f.type !== 'application/pdf') {
+            setErr('Photo (JPG, PNG, WEBP) ou PDF seulement.');
+            return;
+        }
+        setPrep(true);
+        const pret = await compresserImage(f);
+        setPrep(false);
+        if (pret.size > RECU_MAX) { setErr('Fichier trop lourd (5 Mo maximum).'); return; }
+        onFichier(pret);
+    };
+
+    return (
+        <div className="vt-field">
+            <span className="vt-field-label">Reçu <span className="vt-muted">(facultatif : photo ou PDF)</span></span>
+            <input ref={champ} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" hidden onChange={choisir} />
+            {fichier ? (
+                <div className="dp-recu-choisi">
+                    {apercu ? <img src={apercu} alt="Aperçu du reçu" className="dp-recu-mini" /> : <FileText size={20} />}
+                    <span className="dp-recu-nom" title={fichier.name}>{fichier.name}</span>
+                    <button type="button" className="vt-iconbtn" onClick={() => onFichier(null)} disabled={disabled} aria-label="Retirer ce fichier"><X size={15} /></button>
+                </div>
+            ) : dejaJoint && !retirer ? (
+                <div className="dp-recu-choisi">
+                    <Paperclip size={18} />
+                    <span className="dp-recu-nom">Un reçu est déjà joint</span>
+                    <button type="button" className="vt-btn vt-btn--sm" onClick={() => champ.current?.click()} disabled={disabled}>Remplacer</button>
+                    <button type="button" className="vt-btn vt-btn--sm" onClick={() => onRetirer(true)} disabled={disabled}>Retirer</button>
+                </div>
+            ) : (
+                <div className="dp-recu-choisi">
+                    <button type="button" className="vt-btn" onClick={() => champ.current?.click()} disabled={disabled || prep}>
+                        {prep ? <Loader size={15} className="vt-spin" /> : <Camera size={15} />} Ajouter le reçu
+                    </button>
+                    {dejaJoint && retirer && (
+                        <span className="vt-muted dp-recu-nom">Le reçu sera retiré. <button type="button" className="dp-lien" onClick={() => onRetirer(false)}>Annuler</button></span>
+                    )}
+                </div>
+            )}
+            {err && <small className="dp-recu-err">{err}</small>}
+        </div>
+    );
+}
+
+/** Affiche le reçu d'une dépense (récupéré avec la connexion : il n'est pas public) */
+function ModalRecu({ token, depense, onClose }) {
+    const [doc, setDoc] = useState(null);
+    const [erreur, setErreur] = useState(null);
+    useEffect(() => {
+        let lien = null;
+        let actif = true;
+        DepenseService.recu(token, depense.id_depense)
+            .then((d) => { lien = d.url; if (actif) setDoc(d); else URL.revokeObjectURL(d.url); })
+            .catch((e) => actif && setErreur(e.message));
+        return () => { actif = false; if (lien) URL.revokeObjectURL(lien); };
+    }, [token, depense.id_depense]);
+
+    return (
+        <Modal size="lg" labelledBy="dp-recu-title" onClose={onClose}>
+            <ModalHead id="dp-recu-title" title="Reçu" sub={`${depense.libelle} · ${formatDateFR(depense.date_depense)} · ${formatMontant(depense.montant)}`} onClose={onClose} />
+            <div className="vt-modal-body dp-recu-corps">
+                {erreur && <div className="vt-error" role="alert"><AlertTriangle size={16} /><span>{erreur}</span></div>}
+                {!doc && !erreur && <p className="vt-muted"><Loader size={14} className="vt-spin" /> Chargement du reçu…</p>}
+                {doc && (doc.type === 'application/pdf'
+                    ? <iframe title="Reçu" src={doc.url} className="dp-recu-pdf" />
+                    : <img src={doc.url} alt={`Reçu : ${depense.libelle}`} className="dp-recu-img" />)}
+            </div>
+            <div className="vt-modal-foot vt-modal-foot--end">
+                {doc && <a className="vt-btn" href={doc.url} download={`recu-${depense.id_depense}${doc.type === 'application/pdf' ? '.pdf' : '.jpg'}`}><Download size={15} /> Télécharger</a>}
+                <button type="button" className="vt-btn vt-btn--primary" onClick={onClose}>Fermer</button>
+            </div>
+        </Modal>
+    );
+}
+
 function ModalDepense({ token, depense, categories, onClose, onSaved }) {
     const MODES = useModesPaiement();
     const edition = !!depense?.id_depense;
@@ -187,6 +304,8 @@ function ModalDepense({ token, depense, categories, onClose, onSaved }) {
         : { ...DEPENSE_VIDE, date_depense: aujourdhui() }));
     const [saving, setSaving] = useState(false);
     const [erreur, setErreur] = useState(null);
+    const [recu, setRecu] = useState(null);            // nouveau fichier choisi
+    const [retirerRecu, setRetirerRecu] = useState(false);
     useModeValide(MODES, form.mode_paiement, (v) => setForm((f) => ({ ...f, mode_paiement: v })), !edition);
 
     const set = (k, v) => { setForm((f) => ({ ...f, [k]: v })); setErreur(null); };
@@ -213,8 +332,9 @@ function ModalDepense({ token, depense, categories, onClose, onSaved }) {
                 id_categorie_depense: form.id_categorie_depense || null,
             };
             const res = edition
-                ? await DepenseService.update(token, depense.id_depense, payload)
-                : await DepenseService.create(token, payload);
+                ? await DepenseService.update(token, depense.id_depense, payload, recu)
+                : await DepenseService.create(token, payload, recu);
+            if (edition && retirerRecu && !recu && depense.a_recu) await DepenseService.retirerRecu(token, depense.id_depense);
             onSaved(res?.message || (edition ? 'Dépense modifiée' : 'Dépense enregistrée'));
         } catch (err) {
             setErreur(err.message || "Erreur lors de l'enregistrement");
@@ -317,6 +437,15 @@ function ModalDepense({ token, depense, categories, onClose, onSaved }) {
                                onChange={(e) => set('note', e.target.value)} autoComplete="off" />
                     </div>
                 </div>
+
+                <ChampRecu
+                    fichier={recu}
+                    dejaJoint={edition && !!depense.a_recu}
+                    retirer={retirerRecu}
+                    onFichier={(f) => { setRecu(f); if (f) setRetirerRecu(false); }}
+                    onRetirer={setRetirerRecu}
+                    disabled={saving}
+                />
 
                 <p className="dp-info">
                     <Info size={14} />
@@ -624,6 +753,8 @@ export default function Depenses() {
     const [perso, setPerso] = useState(() => bornesPeriode('mois', {}));
     const [filtreCat, setFiltreCat] = useState('');
     const [filtreMode, setFiltreMode] = useState('');
+    const [filtreRecu, setFiltreRecu] = useState(''); // '' | 'avec' | 'sans'
+    const [recuAffiche, setRecuAffiche] = useState(null);
     const [recherche, setRecherche] = useState('');
     const [page, setPage] = useState(1);
 
@@ -663,7 +794,7 @@ export default function Depenses() {
         setError(null);
         try {
             const res = await DepenseService.list(token, {
-                dateDebut: debut, dateFin: fin, id_categorie: filtreCat, mode_paiement: filtreMode,
+                dateDebut: debut, dateFin: fin, id_categorie: filtreCat, mode_paiement: filtreMode, recu: filtreRecu,
             });
             setDepenses(res.data?.depenses || []);
             setStats(res.data?.stats || null);
@@ -673,11 +804,11 @@ export default function Depenses() {
         } finally {
             setLoading(false);
         }
-    }, [token, debut, fin, filtreCat, filtreMode]);
+    }, [token, debut, fin, filtreCat, filtreMode, filtreRecu]);
 
     useEffect(() => { if (peutEditer) loadCategories(); }, [loadCategories, peutEditer]);
     useEffect(() => { if (peutEditer) loadDepenses(); }, [loadDepenses, peutEditer]);
-    useEffect(() => { setPage(1); }, [debut, fin, filtreCat, filtreMode, recherche]);
+    useEffect(() => { setPage(1); }, [debut, fin, filtreCat, filtreMode, filtreRecu, recherche]);
 
     // Recherche locale (libellé, référence, note, catégorie)
     const filtrees = useMemo(() => {
@@ -862,6 +993,11 @@ export default function Depenses() {
                     <option value="">Tous les modes</option>
                     {MODES.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
                 </select>
+                <select className="vt-input dp-select" value={filtreRecu} onChange={(e) => setFiltreRecu(e.target.value)} aria-label="Reçu">
+                    <option value="">Avec ou sans reçu</option>
+                    <option value="avec">Avec reçu</option>
+                    <option value="sans">Sans reçu</option>
+                </select>
                 <div className="vt-search dp-search">
                     <input type="text" className="vt-input vt-search-input" placeholder="Libellé, référence, note…"
                            aria-label="Rechercher une dépense" value={recherche} onChange={(e) => setRecherche(e.target.value)} spellCheck={false} />
@@ -929,6 +1065,12 @@ export default function Depenses() {
                                     <td className="vt-td-right"><span className="vt-cell-main vt-num">{formatMontant(d.montant)}</span></td>
                                     <td className="vt-td-right">
                                         <div className="vt-actions dp-actions">
+                                            {d.a_recu && (
+                                                <button type="button" className="vt-iconbtn" title="Voir le reçu" aria-label={`Voir le reçu de ${d.libelle}`}
+                                                        onClick={() => setRecuAffiche(d)}>
+                                                    <Paperclip size={15} />
+                                                </button>
+                                            )}
                                             <button type="button" className="vt-iconbtn" title="Modifier" aria-label={`Modifier ${d.libelle}`}
                                                     onClick={() => setFormDepense(d)}>
                                                 <Pencil size={15} />
@@ -997,6 +1139,10 @@ export default function Depenses() {
             {formDepense && (
                 <ModalDepense token={token} depense={formDepense} categories={categories}
                               onClose={() => setFormDepense(null)} onSaved={apresEnregistrement} />
+            )}
+
+            {recuAffiche && (
+                <ModalRecu token={token} depense={recuAffiche} onClose={() => setRecuAffiche(null)} />
             )}
 
             {repriseOuverte && (

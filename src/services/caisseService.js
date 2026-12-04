@@ -31,6 +31,15 @@ class CaisseService {
         return this._req(axios.post(API_URL.CAISSE.CLOTURER(id_session), data, { headers: this._headers(token) }), 'Clôturer caisse');
     }
 
+    /** Réglage du magasin : { obligatoire } (vente bloquée tant que la caisse est fermée) */
+    static reglage(token) {
+        return this._req(axios.get(API_URL.CAISSE.REGLAGE, { headers: this._headers(token) }), 'Réglage caisse');
+    }
+
+    static definirReglage(token, obligatoire) {
+        return this._req(axios.put(API_URL.CAISSE.REGLAGE, { obligatoire }, { headers: this._headers(token) }), 'Réglage caisse');
+    }
+
     static historique(token, filtres = {}) {
         const params = {};
         Object.entries(filtres).forEach(([k, v]) => { if (v) params[k] = v; });

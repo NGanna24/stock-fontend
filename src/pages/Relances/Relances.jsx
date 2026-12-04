@@ -1,6 +1,6 @@
 // pages/Relances/Relances.jsx
 //
-// Relances clients : qui vous doit de l'argent, depuis quand, et un rappel en un clic.
+// Clients qui doivent (ancien nom : Relances clients) : qui vous doit de l'argent, depuis quand, et un rappel en un clic.
 //   - le message est préparé par Miyo (modifiable), puis WhatsApp (ou l'application SMS)
 //     s'ouvre avec le texte déjà rempli : il ne reste qu'à appuyer sur « Envoyer » ;
 //   - chaque relance est enregistrée (qui, quand, par quel moyen, pour quel montant)
@@ -9,8 +9,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   RefreshCw, X, AlertTriangle, BellRing, Eye, MessageCircle, MessageSquare, Phone, Copy, Loader,
-  ChevronLeft, ChevronRight, Info, CheckCircle,
+  ChevronLeft, ChevronRight, Info, CheckCircle, Download,
 } from 'lucide-react';
+import { exporterExcel } from '../../utils/exportExcel';
 import RelanceService from '../../services/relanceService';
 import { useUser } from '../../context/AuthContext';
 import '../Ventes/Ventes.css';
@@ -483,6 +484,25 @@ export default function Relances() {
   const visibles = filtres.slice((pageCourante - 1) * PAR_PAGE, pageCourante * PAR_PAGE);
   const totaux = data?.totaux || { total_du: 0, du_en_retard: 0, nb_clients: 0, nb_en_retard: 0, sans_telephone: { nb_factures: 0, montant: 0 } };
 
+  // Liste affichée (filtre et recherche compris) en Excel : à imprimer ou à suivre hors de Miyo
+  const exporterListe = async () => {
+    const jour = new Date().toISOString().slice(0, 10);
+    await exporterExcel({
+      titre: 'Clients qui doivent',
+      sousTitre: `Au ${new Date().toLocaleDateString('fr-FR')}`,
+      fichier: `clients-qui-doivent_${jour}.csv`,
+      entetes: ['Client', 'Téléphone', 'Factures', 'Reste à payer (FCFA)', 'Dont en retard (FCFA)', 'Échéance la plus ancienne'],
+      lignes: filtres.map((c) => [
+        c.nomclient || 'Client sans nom',
+        c.telephone || '',
+        c.nb_factures || 0,
+        Math.round(Number(c.total_du) || 0),
+        Math.round(Number(c.du_en_retard) || 0),
+        c.plus_ancienne_echeance ? new Date(c.plus_ancienne_echeance).toLocaleDateString('fr-FR') : '',
+      ]),
+    });
+  };
+
   const apresRelance = (canal) => {
     const nom = aRelancer?.nomclient || 'le client';
     setARelancer(null);
@@ -507,10 +527,13 @@ export default function Relances() {
     <div className="ventes-container vt rl">
       <header className="vt-head">
         <div>
-          <h1 className="vt-title">Relances clients</h1>
+          <h1 className="vt-title">Clients qui doivent</h1>
           <p className="vt-sub">Les clients qui vous doivent de l'argent, et un rappel en un clic par WhatsApp ou SMS</p>
         </div>
         <div className="vt-head-actions">
+          <button type="button" className="vt-btn" onClick={exporterListe} disabled={!filtres.length}>
+            <Download size={16} /> Exporter
+          </button>
           <button type="button" className="vt-btn vt-btn--icon" onClick={charger} disabled={loading} aria-label="Rafraîchir" title="Rafraîchir">
             <RefreshCw size={16} className={loading ? 'vt-spin' : ''} />
           </button>

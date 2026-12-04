@@ -11,7 +11,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   Printer, Lock, Bell, Monitor, UserCog, Info, RefreshCw, ChevronRight, Loader,
   User, Store, Users, CreditCard, History, Check, FileText, Receipt, HelpCircle, Wallet, Stamp, LayoutTemplate,
-  ShieldCheck,
+  ShieldCheck, Calculator,
 } from 'lucide-react';
 import { Page, PageHead, useToast, Toast, fcfa } from '../../components/UI/Vt';
 import { useUser } from '../../context/AuthContext';
@@ -31,6 +31,7 @@ import ModeleFacture from '../../components/Parametres/ModeleFacture';
 import { CATALOGUE_MODES, chargerModesPaiement, definirModesPaiement } from '../../config/modesPaiement';
 import axios from 'axios';
 import API_URL from '../../config/api';
+import CaisseService from '../../services/caisseService';
 import { chargerAbonnement, dateAbonnement, phraseEcheance } from '../../services/abonnementService';
 import './Parametres.css';
 
@@ -45,6 +46,7 @@ const GROUPES = [
 const SECTIONS = [
   { id: 'compte', groupe: 'compte', label: 'Compte et magasin', icon: UserCog },
   { id: 'abonnement', groupe: 'compte', label: 'Abonnement', icon: Wallet, patron: true },
+  { id: 'caisse', groupe: 'ventes', label: 'Caisse', icon: Calculator, patron: true },
   { id: 'modes', groupe: 'ventes', label: 'Modes de paiement', icon: CreditCard, patron: true },
   { id: 'cachets', groupe: 'ventes', label: 'Cachets et signature', icon: Stamp, patron: true },
   { id: 'modele', groupe: 'ventes', label: 'Modèle de facture', icon: LayoutTemplate, patron: true },
@@ -174,6 +176,28 @@ export default function Parametres() {
       afficherToast(e.response?.data?.message || "Enregistrement impossible", 'error');
     } finally {
       setModesEnvoi(false);
+    }
+  };
+
+  // ---------- Caisse obligatoire avant de vendre (patron) ----------
+  const [caisseObligatoire, setCaisseObligatoire] = useState(null);
+  const [caisseEnvoi, setCaisseEnvoi] = useState(false);
+  useEffect(() => {
+    if (!estPatron) return;
+    CaisseService.reglage(localStorage.getItem('token'))
+      .then((r) => setCaisseObligatoire(r?.data?.obligatoire !== false))
+      .catch(() => setCaisseObligatoire(true));
+  }, [estPatron]);
+  const changerCaisseObligatoire = async (oui) => {
+    setCaisseEnvoi(true);
+    try {
+      const r = await CaisseService.definirReglage(localStorage.getItem('token'), oui);
+      setCaisseObligatoire(r?.data?.obligatoire !== false);
+      afficherToast(r?.message || 'Réglage enregistré', 'success');
+    } catch (e) {
+      afficherToast(e.message || 'Enregistrement impossible', 'error');
+    } finally {
+      setCaisseEnvoi(false);
     }
   };
 
@@ -518,6 +542,28 @@ export default function Parametres() {
                   </>
                 );
               })()}
+            </Section>
+          )}
+
+          {/* ---------- Caisse obligatoire avant de vendre (patron) ---------- */}
+          {estPatron && (
+            <Section id="caisse" titre="Caisse" sous="Ouverture de la caisse avant les ventes" icon={Calculator}>
+              <Ligne
+                titre="Obliger l'ouverture de la caisse avant de vendre"
+                aide="Tant que la caisse du jour n'est pas ouverte, Miyo bloque les ventes et propose de l'ouvrir. Les ventes faites sans internet ne sont pas bloquées."
+                htmlFor="caisse-obligatoire"
+              >
+                {caisseObligatoire === null
+                  ? <Loader size={14} className="vt-spin" />
+                  : (
+                    <Interrupteur
+                      id="caisse-obligatoire"
+                      checked={caisseObligatoire}
+                      onChange={(oui) => !caisseEnvoi && changerCaisseObligatoire(oui)}
+                      label="Obliger l'ouverture de la caisse avant de vendre"
+                    />
+                  )}
+              </Ligne>
             </Section>
           )}
 

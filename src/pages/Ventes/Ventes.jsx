@@ -6,9 +6,10 @@ import {
   Plus, Search, Eye, ChevronLeft, ChevronRight, Download, X, Check, RefreshCw,
   Grid, List, AlertTriangle, Trash2, Wallet, Loader, ChevronDown, CreditCard,
   Building, Coins, Printer, MoreVertical, Box, FileText, ShoppingBag,
-  CheckCircle, User, XCircle,
+  CheckCircle, User, XCircle, Lock,
 } from "lucide-react";
 import CommandeVenteService from "../../services/commandeVenteService";
+import CaisseService from "../../services/caisseService";
 import ProduitService from "../../services/produitService";
 import UniteVenteService from "../../services/uniteVenteService";
 import MagasinService from "../../services/magasinService";
@@ -470,6 +471,13 @@ const Ventes = () => {
 
   // ---------- Mode hors ligne ----------
   const hl = useHorsLigne();
+
+  // ---------- Caisse obligatoire avant de vendre (réglage du magasin, activé par défaut) ----------
+  const [caisse, setCaisse] = useState({ obligatoire: false, ouverte: true, fond: "" });
+  const [caisseModal, setCaisseModal] = useState(null); // null | { suite: 'nouvelle' | 'finaliser' }
+  const [fondCaisse, setFondCaisse] = useState("");
+  const [ouvertureCaisse, setOuvertureCaisse] = useState(false);
+  const [erreurCaisse, setErreurCaisse] = useState(null);
 
   // ---------- Toast ----------
   const [toast, setToast] = useState(null);
@@ -1034,7 +1042,70 @@ const Ventes = () => {
   // ============================================================
   // ACTIONS
   // ============================================================
-  const handleAdd = () => {
+  // ---------- Caisse : état, blocage et ouverture sur place ----------
+  const chargerCaisse = useCallback(async () => {
+    if (estHorsLigne()) return null;
+    try {
+      const r = await CaisseService.courante(token);
+      const d = r?.data || {};
+      const etat = {
+        obligatoire: d.obligatoire !== false,
+        ouverte: !!d.session,
+        fond: d.derniere_cloture ? String(Math.round(Number(d.derniere_cloture.fond_initial) || 0)) : "",
+      };
+      setCaisse(etat);
+      return etat;
+    } catch {
+      return null; // en cas d'erreur, le serveur refusera la vente s'il le faut
+    }
+  }, [token]);
+
+  useEffect(() => { chargerCaisse(); }, [chargerCaisse]);
+
+  const caisseBloque = caisse.obligatoire && !caisse.ouverte && !estHorsLigne();
+
+  const demanderOuvertureCaisse = (suite = null, fond = caisse.fond) => {
+    setFondCaisse(fond || "");
+    setErreurCaisse(null);
+    setCaisseModal({ suite });
+  };
+
+  const ouvrirCaisseEtContinuer = async () => {
+    const montant = Number(String(fondCaisse).replace(/\s/g, "").replace(",", "."));
+    if (!Number.isFinite(montant) || montant < 0) {
+      setErreurCaisse("Saisissez le fond de caisse (0 si la caisse est vide).");
+      return;
+    }
+    setOuvertureCaisse(true);
+    setErreurCaisse(null);
+    try {
+      await CaisseService.ouvrir(token, montant, "Ouverte depuis la page Ventes");
+      await chargerCaisse();
+      const suite = caisseModal?.suite;
+      setCaisseModal(null);
+      showToast("Caisse ouverte", "success");
+      if (suite === "nouvelle") ouvrirNouvelleVente();
+      if (suite === "finaliser") handleFinaliserVente();
+    } catch (err) {
+      setErreurCaisse(err.status === 403
+        ? "Vous n'avez pas le droit d'ouvrir la caisse : demandez à un responsable de l'ouvrir."
+        : err.message || "Impossible d'ouvrir la caisse.");
+    } finally {
+      setOuvertureCaisse(false);
+    }
+  };
+
+  // « Nouvelle vente » : on vérifie d'abord que la caisse est ouverte
+  const handleAdd = async () => {
+    const etat = caisseBloque ? await chargerCaisse() : caisse;
+    if (etat && etat.obligatoire && !etat.ouverte && !estHorsLigne()) {
+      demanderOuvertureCaisse("nouvelle", etat.fond);
+      return;
+    }
+    ouvrirNouvelleVente();
+  };
+
+  const ouvrirNouvelleVente = () => {
     setFormData({ nomclient: "", telephone: "", lignes: [] });
     setIndicatifChoisi(null);
     setClientChoisi(null);
@@ -1273,6 +1344,12 @@ const Ventes = () => {
       loadProduits();
     } catch (err) {
       console.error("Finaliser error:", err);
+      if (err.code === "CAISSE_FERMEE") {
+        // Caisse fermée entre-temps : on garde le panier et on propose de l'ouvrir
+        const etat = await chargerCaisse();
+        demanderOuvertureCaisse("finaliser", etat?.fond);
+        return;
+      }
       if (estErreurReseau(err)) {
         // La connexion a coupé pendant l'envoi : la vente a peut-être été reçue.
         // On ne l'enregistre PAS hors ligne automatiquement (risque de doublon).
@@ -1543,9 +1620,9 @@ const Ventes = () => {
     try {
       const response = await CommandeVenteService.exportCommandes(token);
       if (response.success && response.data) {
-        const headers = ["ID", "Numéro", "Date", "Client", "Téléphone", "Facture", "Montant", "Statut", "Notes"];
-        const rows = response.data.map((c) => [
-          c.id, c.numero, c.date, c.client || "-", c.telephone || "-",
+        const headers = ["N°", "Numéro", "Date", "Client", "Téléphone", "Facture", "Montant", "Statut", "Notes"];
+        const rows = response.data.map((c, i) => [
+          i + 1, c.numero, c.date, c.client || "-", c.telephone || "-",
           c.facture || "-", formatMontant(c.montant), c.statut, c.notes || "",
         ]);
         await exporterExcel({ titre: 'Ventes', fichier: `ventes_${new Date().toISOString().split("T")[0]}.csv`, entetes: headers, lignes: rows });
@@ -1846,6 +1923,17 @@ const renderListView = () => (
           )}
         </div>
       </header>
+
+      {/* ---------- Caisse fermée : ventes bloquées ---------- */}
+      {caisseBloque && (
+        <div className="vt-error vt-caisse-fermee" role="alert">
+          <Lock size={16} />
+          <span><strong>La caisse n'est pas ouverte.</strong> Ouvrez-la pour pouvoir enregistrer des ventes.</span>
+          <button type="button" className="vt-btn vt-btn--primary vt-btn--sm" onClick={() => demanderOuvertureCaisse(null)}>
+            Ouvrir la caisse
+          </button>
+        </div>
+      )}
 
       {/* ---------- Chiffre d'affaires ---------- */}
       <section className="vt-overview" aria-label="Synthèse des ventes">
@@ -2404,6 +2492,56 @@ const renderListView = () => (
       {/* ============================================================
           MODAL : PAIEMENT
           ============================================================ */}
+      {caisseModal && (
+        <Modal
+          size="sm"
+          busy={ouvertureCaisse}
+          labelledBy="vt-caisse-title"
+          dismissable={!ouvertureCaisse}
+          onClose={() => setCaisseModal(null)}
+        >
+          <ModalHead
+            id="vt-caisse-title"
+            title="Ouvrez la caisse pour vendre"
+            sub="Le magasin demande une caisse ouverte avant chaque vente"
+            onClose={() => setCaisseModal(null)}
+            disabled={ouvertureCaisse}
+          />
+          <div className="vt-modal-body">
+            {erreurCaisse && (
+              <div className="vt-error" role="alert">
+                <AlertTriangle size={16} /><span>{erreurCaisse}</span>
+              </div>
+            )}
+            <p className="vt-caisse-texte">
+              La caisse du jour n'est pas encore ouverte. Comptez l'argent présent dans la caisse et saisissez-le :
+              {caisseModal.suite === "finaliser" ? " la vente sera enregistrée juste après." : " vous pourrez ensuite vendre."}
+            </p>
+            <div className="vt-field vt-field--spaced">
+              <label htmlFor="vt-fond-caisse">Fond de caisse (FCFA)</label>
+              <input
+                id="vt-fond-caisse"
+                className="vt-input vt-num"
+                inputMode="numeric"
+                autoFocus
+                value={fondCaisse}
+                onChange={(e) => setFondCaisse(e.target.value.replace(/[^\d\s]/g, ""))}
+                onKeyDown={(e) => e.key === "Enter" && !ouvertureCaisse && ouvrirCaisseEtContinuer()}
+                placeholder="0"
+              />
+              <small className="vt-hint">L'argent déjà dans la caisse avant la première vente du jour.</small>
+            </div>
+          </div>
+          <div className="vt-modal-foot vt-modal-foot--end">
+            <button type="button" className="vt-btn" onClick={() => setCaisseModal(null)} disabled={ouvertureCaisse}>Plus tard</button>
+            <button type="button" className="vt-btn vt-btn--primary" onClick={ouvrirCaisseEtContinuer} disabled={ouvertureCaisse}>
+              {ouvertureCaisse ? <Loader size={16} className="vt-spin" /> : <Lock size={16} />}
+              {caisseModal.suite === "finaliser" ? "Ouvrir la caisse et enregistrer" : "Ouvrir la caisse"}
+            </button>
+          </div>
+        </Modal>
+      )}
+
       {showPaiementModal && commandeEnCours && factureGeneree && (
         <Modal
           size="sm"

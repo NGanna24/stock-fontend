@@ -252,6 +252,7 @@ export const API_URL = {
         CLOTURER: (id) => `${BASE_URL}/api/caisse/${id}/cloturer`,
         HISTORIQUE: `${BASE_URL}/api/caisse/historique`,
         ONE: (id) => `${BASE_URL}/api/caisse/${id}`,
+        REGLAGE: `${BASE_URL}/api/caisse/reglage`,
     },
 
     // ==================== URLS DÉPENSES (frais de fonctionnement) ====================

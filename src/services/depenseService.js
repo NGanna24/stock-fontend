@@ -31,12 +31,37 @@ class DepenseService {
         return this._req(axios.get(API_URL.DEPENSE.BASE, { headers: this._headers(token), params }), 'List dépenses');
     }
 
-    static create(token, data) {
-        return this._req(axios.post(API_URL.DEPENSE.BASE, data, { headers: this._headers(token) }), 'Create dépense');
+    /** Avec un reçu (photo ou PDF), la dépense part en multipart ; sinon en JSON */
+    static _corps(token, data, recu) {
+        if (!recu) return [data, { headers: this._headers(token) }];
+        const fd = new FormData();
+        Object.entries(data || {}).forEach(([k, v]) => {
+            if (v !== undefined && v !== null) fd.append(k, v);
+        });
+        fd.append('recu', recu);
+        return [fd, { headers: { Authorization: `Bearer ${token}` } }];
     }
 
-    static update(token, id, data) {
-        return this._req(axios.put(API_URL.DEPENSE.ONE(id), data, { headers: this._headers(token) }), 'Update dépense');
+    static create(token, data, recu = null) {
+        return this._req(axios.post(API_URL.DEPENSE.BASE, ...this._corps(token, data, recu)), 'Create dépense');
+    }
+
+    static update(token, id, data, recu = null) {
+        return this._req(axios.put(API_URL.DEPENSE.ONE(id), ...this._corps(token, data, recu)), 'Update dépense');
+    }
+
+    /** Le reçu n'est pas public : on le récupère avec la connexion → URL locale à afficher (à libérer ensuite) */
+    static async recu(token, id) {
+        try {
+            const r = await axios.get(`${API_URL.DEPENSE.ONE(id)}/recu`, { headers: { Authorization: `Bearer ${token}` }, responseType: 'blob' });
+            return { url: URL.createObjectURL(r.data), type: r.data.type || '' };
+        } catch {
+            throw new Error('Reçu introuvable');
+        }
+    }
+
+    static retirerRecu(token, id) {
+        return this._req(axios.delete(`${API_URL.DEPENSE.ONE(id)}/recu`, { headers: this._headers(token) }), 'Retirer reçu');
     }
 
     static remove(token, id) {

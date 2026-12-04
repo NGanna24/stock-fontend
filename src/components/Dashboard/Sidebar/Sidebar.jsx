@@ -36,7 +36,7 @@ export const MENU_CONFIG = [
       { id: "commandes-clients", title: "Vente", icon: ShoppingCart, path: "/commandes-clients" },
       { id: "caisse", title: "Caisse", icon: Calculator, path: "/caisse" },
       { id: "factures", title: "Factures", icon: FileText, path: "/factures" },
-      { id: "relances", title: "Relances clients", icon: BellRing, path: "/relances" },
+      { id: "relances", title: "Clients qui doivent", icon: BellRing, path: "/relances" },
       { id: "recettes", title: "Recettes", icon: Banknote, path: "/recettes", highlight: "#43b57a" },
       { id: "depenses", title: "Dépenses", icon: Wallet, path: "/depenses" },
       { id: "retours-clients", title: "Retours clients", icon: RotateCcw, path: "/retours-clients" },

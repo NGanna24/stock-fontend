@@ -22,6 +22,9 @@ import { exporterExcel } from "../../utils/exportExcel";
 /* ============================================================
    CONSTANTES & UTILITAIRES
    ============================================================ */
+// Nom du magasin pour l'affichage : jamais son numéro interne (#12), qui est une donnée de la base
+const nomMagasin = (e) => e?.magasin_nom || e?.magasin_ville || "Magasin principal";
+
 const ROLES_DISPONIBLES = [
   { value: "caissier",   label: "Caissier",   description: "Ventes, paiements, clients", tone: "cash" },
   { value: "magasinier", label: "Magasinier", description: "Stocks, réceptions, inventaires", tone: "stock" },
@@ -618,14 +621,14 @@ const Employes = () => {
   const handleExport = () => {
     if (!employes.length) return showNotification("Aucun employé à exporter", "warning");
     downloadCSV(
-      ["ID", "Nom", "Slug", "Téléphone", "Rôle", "Magasin", "Statut", "Dernière connexion"],
-      employes.map((e) => [
-        e.id_employe,
+      ["N°", "Nom", "Slug", "Téléphone", "Rôle", "Magasin", "Statut", "Dernière connexion"],
+      employes.map((e, i) => [
+        i + 1,
         e.fullname,
         e.slug || "-",
         e.telephone || "-",
         libelleRole(e),
-        e.magasin_ville || `#${e.id_magasin || "-"}`,
+        nomMagasin(e),
         e.actif ? "Actif" : "Inactif",
         formatDate(e.derniere_connexion),
       ]),
@@ -638,9 +641,9 @@ const Employes = () => {
     const sel = employes.filter((e) => selectedIds.includes(e.id_employe));
     if (!sel.length) return;
     downloadCSV(
-      ["ID", "Nom", "Téléphone", "Rôle", "Statut"],
-      sel.map((e) => [
-        e.id_employe,
+      ["N°", "Nom", "Téléphone", "Rôle", "Statut"],
+      sel.map((e, i) => [
+        i + 1,
         e.fullname,
         e.telephone || "-",
         libelleRole(e),
@@ -762,7 +765,7 @@ const Employes = () => {
                 <td><RoleTag role={e.role_nom} libelle={e.role_personnalise ? libelleRole(e) : null} /></td>
                 <td>
                   <span className="em-store">
-                    <Store size={14} /> {e.magasin_ville || `#${e.id_magasin || "—"}`}
+                    <Store size={14} /> {nomMagasin(e)}
                   </span>
                 </td>
                 <td><StatusTag actif={e.actif} /></td>
@@ -801,7 +804,7 @@ const Employes = () => {
               <p className="em-ticket-name">{e.fullname}</p>
               <p className="em-ticket-meta">
                 <span><Phone size={13} /> {e.telephone || "—"}</span>
-                <span><Store size={13} /> {e.magasin_ville || `#${e.id_magasin || "—"}`}</span>
+                <span><Store size={13} /> {nomMagasin(e)}</span>
               </p>
             </div>
             <div className="em-ticket-foot" onClick={() => handleView(e)}>
@@ -1243,7 +1246,7 @@ const Employes = () => {
                   <h4><Briefcase size={15} /> Affectation</h4>
                   <dl>
                     <div><dt>Rôle</dt><dd>{libelleRole(detailEmploye)}</dd></div>
-                    <div><dt>Magasin</dt><dd>{detailEmploye.magasin_ville || `Magasin #${detailEmploye.id_magasin || "-"}`}</dd></div>
+                    <div><dt>Magasin</dt><dd>{nomMagasin(detailEmploye)}</dd></div>
                   </dl>
                 </section>
               </div>
