@@ -82,6 +82,8 @@ const MagasinDetail = () => {
 
   const handleToggle = async () => {
     if (!magasin) return;
+    // Désactiver coupe l'accès du patron et de ses employés : on confirme
+    if (magasin.actif && !window.confirm("Désactiver cette boutique ?\n\nLe patron et tous ses employés seront déconnectés et ne pourront plus se connecter (message : abonnement pas à jour). Rien n'est effacé : « Activer » remet tout en marche.")) return;
     setToggling(true);
     try {
       const newActif = !magasin.actif;

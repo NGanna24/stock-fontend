@@ -180,6 +180,8 @@ const Magasins = () => {
 
   // Toggle actif
   const handleToggle = async (m) => {
+    // Désactiver coupe l'accès du patron et de ses employés : on confirme
+    if (m.actif && !window.confirm("Désactiver cette boutique ?\n\nLe patron et tous ses employés seront déconnectés et ne pourront plus se connecter (message : abonnement pas à jour). Rien n'est effacé : « Activer » remet tout en marche.")) return;
     setTogglingId(m.id_magasin);
     try {
       const newActif = !m.actif;
@@ -687,4 +689,4 @@ const MapView = ({ loading, magasins, center, onSelect }) => {
   );
 };
 
-export default Magasins;
+export default Magasins;

@@ -139,7 +139,8 @@ const estSessionExpiree = (err) => {
   if (!r || r.status !== 401) return false;
   const url = String(err.config?.url || '');
   if (/\/utilisateur\/(login|verifier-code|register)|\/super-admin|\/api\/admin\//.test(url)) return false;
-  return r.data?.code === 'SESSION_EXPIREE'
+  // MAGASIN_SUSPENDU : boutique désactivée par le Super Admin (le message s'affiche à la connexion)
+  return r.data?.code === 'SESSION_EXPIREE' || r.data?.code === 'MAGASIN_SUSPENDU'
     || /session (expirée|fermée)|token (invalide|expiré|d'authentification)|non authentifié|(utilisateur|employé) introuvable/i.test(r.data?.message || '');
 };
 
