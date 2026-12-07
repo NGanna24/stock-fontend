@@ -45,6 +45,36 @@ const num = (v) => Number(v || 0);
 const prixEntier = (v) => (v === null || v === undefined || v === "" ? "" : String(Math.round(Number(v) || 0)));
 const versPrix = (v) => Math.round(parseFloat(v) || 0);
 
+// L'état du stock vient de la quantité (le statut enregistré n'est pas mis à jour
+// par les inventaires, sorties, retours ou modifications de stock)
+const avecStatut = (p) => ({ ...p, statut: num(p.quantite_stock) <= 0 ? "rupture" : "disponible" });
+
+// Recherche sans accents ni majuscules : « piston cd110 » trouve « Piston » du modèle « CD110 »
+const sansAccent = (v) => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/** Le produit correspond-il aux filtres (hors état du stock) et à la recherche ? */
+function correspond(p, f, recherche) {
+  if (f.categorie && String(p.id_categorie) !== String(f.categorie)) return false;
+  if (f.marque && String(p.id_marque) !== String(f.marque)) return false;
+  if (f.modele && String(p.id_modele) !== String(f.modele)) return false;
+  if (f.fournisseur && String(p.id_fournisseur) !== String(f.fournisseur)) return false;
+  const q = num(p.quantite_stock);
+  if (f.stockMin !== "" && q < Number(f.stockMin)) return false;
+  if (f.stockMax !== "" && q > Number(f.stockMax)) return false;
+  const prix = num(p.prix_vente);
+  if (f.prixMin !== "" && prix < Number(f.prixMin)) return false;
+  if (f.prixMax !== "" && prix > Number(f.prixMax)) return false;
+  const mots = sansAccent(recherche).split(/\s+/).filter(Boolean);
+  if (mots.length) {
+    const texte = sansAccent([
+      p.nom, p.description, p.fournisseur_nom, p.modele_nom, p.marque_nom, p.categorie_nom,
+      p.reference, p.code_barre, p.emplacement,
+    ].filter(Boolean).join(" "));
+    if (!mots.every((m) => texte.includes(m))) return false;
+  }
+  return true;
+}
+
 const formatPrice = (value) =>
   num(value).toLocaleString("fr-FR", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
@@ -143,7 +173,6 @@ const Produits = () => {
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState(null);
   const reqRef = useRef(0);
-  const hasActiveRef = useRef(false);
 
   const [categories, setCategories] = useState([]);
   const [marques, setMarques] = useState([]);
@@ -195,39 +224,32 @@ const Produits = () => {
 
   /* ---------- Debounces ---------- */
   useEffect(() => {
-    const t = setTimeout(() => setDebouncedSearch(searchTerm), 400);
+    const t = setTimeout(() => setDebouncedSearch(searchTerm), 250);
     return () => clearTimeout(t);
   }, [searchTerm]);
 
+  // Filtres appliqués dans la page : une petite pause suffit (saisie des prix et quantités)
   useEffect(() => {
-    const t = setTimeout(() => setAppliedFilters(filters), 400);
+    const t = setTimeout(() => setAppliedFilters(filters), 250);
     return () => clearTimeout(t);
   }, [filters]);
 
   useEffect(() => { setCurrentPage(1); }, [debouncedSearch, appliedFilters, onlyLow, onlySansPrix]);
 
   /* ---------- Chargement ---------- */
+  // Tout le catalogue est chargé une fois ; recherche et filtres s'appliquent dans la page
+  // (immédiat, et les compteurs suivent les filtres)
   const loadProduits = useCallback(async () => {
     if (!token) return;
     const reqId = ++reqRef.current;
     setLoading(true);
     try {
-      const params = { ...appliedFilters };
-      if (debouncedSearch.trim().length >= 2) params.search = debouncedSearch.trim();
-      Object.keys(params).forEach((k) => {
-        if (params[k] === "" || params[k] === undefined || params[k] === null) delete params[k];
-      });
-      const hasF = Object.keys(params).length > 0;
-      hasActiveRef.current = hasF;
-
-      const response = hasF
-        ? await ProduitService.filterProduits(token, params)
-        : await ProduitService.getAllProduits(token);
-
+      const response = await ProduitService.getAllProduits(token);
       if (reqId !== reqRef.current) return; // réponse obsolète
       if (response.success) {
-        setProduits(response.data || []);
-        if (!hasF) setAllProduits(response.data || []);
+        const liste = (response.data || []).map(avecStatut);
+        setProduits(liste);
+        setAllProduits(liste);
         setLoadError(null);
       } else {
         setLoadError(response.message || "Impossible de charger les produits");
@@ -238,20 +260,9 @@ const Produits = () => {
     } finally {
       if (reqId === reqRef.current) setLoading(false);
     }
-  }, [token, appliedFilters, debouncedSearch]);
-
-  const loadAll = useCallback(async () => {
-    try {
-      const r = await ProduitService.getAllProduits(token);
-      if (r.success) setAllProduits(r.data || []);
-    } catch (err) { console.error("❌ LoadAll:", err); }
   }, [token]);
 
-  // Recharge la liste (et les stats si des filtres sont actifs)
-  const reload = async () => {
-    await loadProduits();
-    if (hasActiveRef.current) await loadAll();
-  };
+  const reload = () => loadProduits();
 
   useEffect(() => {
     if (isAuthenticated && token) loadProduits();
@@ -321,12 +332,27 @@ const Produits = () => {
     return { total, disponibles, rupture, faible, sansPrix, valeur, taux: total ? Math.round((enStock / total) * 100) : 0 };
   }, [allProduits]);
 
-  const visible = useMemo(
-    () => (onlyLow
-      ? produits.filter((p) => p.statut !== "rupture" && isLow(p))
-      : onlySansPrix ? produits.filter(sansPrixComplet) : produits),
-    [produits, onlyLow, onlySansPrix]
+  // Produits qui correspondent à la recherche et aux filtres avancés
+  const base = useMemo(
+    () => allProduits.filter((p) => correspond(p, appliedFilters, debouncedSearch)),
+    [allProduits, appliedFilters, debouncedSearch]
   );
+
+  // Compteurs des boutons (Tous, Disponibles…) : ils suivent la recherche et les filtres
+  const comptes = useMemo(() => ({
+    total: base.length,
+    disponibles: base.filter((p) => p.statut === "disponible").length,
+    rupture: base.filter((p) => p.statut === "rupture").length,
+    faible: base.filter((p) => p.statut !== "rupture" && isLow(p)).length,
+    sansPrix: base.filter(sansPrixComplet).length,
+  }), [base]);
+
+  const visible = useMemo(() => {
+    if (onlyLow) return base.filter((p) => p.statut !== "rupture" && isLow(p));
+    if (onlySansPrix) return base.filter(sansPrixComplet);
+    if (appliedFilters.statut) return base.filter((p) => p.statut === appliedFilters.statut);
+    return base;
+  }, [base, onlyLow, onlySansPrix, appliedFilters.statut]);
 
   const totalPages = Math.max(1, Math.ceil(visible.length / ITEMS_PER_PAGE));
   const page = Math.min(currentPage, totalPages);
@@ -363,13 +389,13 @@ const Produits = () => {
 
   const quickKey = onlySansPrix ? "sansprix" : onlyLow ? "faible" : filters.statut === "disponible" ? "disponible" : filters.statut === "rupture" ? "rupture" : "";
   const stages = [
-    { key: "", label: "Tous", count: stats.total, tone: "all", run: () => setQuick("", false) },
-    { key: "disponible", label: "Disponibles", count: stats.disponibles, tone: "ok", run: () => setQuick("disponible", false) },
-    { key: "faible", label: "Stock faible", count: stats.faible, tone: "low", run: () => setQuick("", true) },
-    { key: "rupture", label: "En rupture", count: stats.rupture, tone: "out", run: () => setQuick("rupture", false) },
+    { key: "", label: "Tous", count: comptes.total, tone: "all", run: () => setQuick("", false) },
+    { key: "disponible", label: "Disponibles", count: comptes.disponibles, tone: "ok", run: () => setQuick("disponible", false) },
+    { key: "faible", label: "Stock faible", count: comptes.faible, tone: "low", run: () => setQuick("", true) },
+    { key: "rupture", label: "En rupture", count: comptes.rupture, tone: "out", run: () => setQuick("rupture", false) },
     // Visible seulement s'il y en a : produits à qui il manque un prix
-    ...(stats.sansPrix > 0 || onlySansPrix
-      ? [{ key: "sansprix", label: "Prix à compléter", count: stats.sansPrix, tone: "low", run: () => setQuick("", false, true) }]
+    ...(comptes.sansPrix > 0 || onlySansPrix
+      ? [{ key: "sansprix", label: "Prix à compléter", count: comptes.sansPrix, tone: "low", run: () => setQuick("", false, true) }]
       : []),
   ];
 

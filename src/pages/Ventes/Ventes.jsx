@@ -1245,7 +1245,23 @@ const Ventes = () => {
       const c = res?.data?.contenu;
       if (!res.success || !c || !Array.isArray(c.lignes)) throw new Error(res?.message || "Vente en attente illisible");
       ouvrirNouvelleVente();
-      setFormData({ nomclient: c.nomclient || "", telephone: c.telephone || "", lignes: c.lignes });
+      // Panier fait sur le téléphone : on complète les champs du logiciel (total, unité)
+      const lignes = c.lignes.map((l) => {
+        const quantite = Number(l.quantite) || 0;
+        const prix = Number(l.prix_vente) || 0;
+        const base = Number(l.quantite_base) || 1;
+        return {
+          ...l,
+          quantite,
+          prix_vente: prix,
+          quantite_base: base,
+          quantite_totale_base: Number(l.quantite_totale_base) || quantite * base,
+          nom_unite_vente: l.nom_unite_vente || l.unite || "Unité",
+          unite: l.unite || l.nom_unite_vente || "Unité",
+          total: quantite * prix,
+        };
+      });
+      setFormData({ nomclient: c.nomclient || "", telephone: c.telephone || "", lignes });
       setIndicatifChoisi(c.indicatif || null);
       setClientChoisi(c.client || null);
       setClientSearch(c.nomclient || "");
