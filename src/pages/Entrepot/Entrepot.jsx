@@ -490,6 +490,8 @@ function ModalAddProduit({ token, entrepotId, produit, onClose, onAdded, onError
 
     const buildStockFields = () => ({
         quantite_stock: parseFloat(formData.quantite_stock) || 0,
+        // Valeur à l'ouverture : si elle n'a pas changé, le serveur garde le stock réel
+        ...(isEdit ? { quantite_stock_initiale: produit.quantite_stock ?? null } : {}),
         quantite_minimale: parseFloat(formData.quantite_minimale) || 0,
         quantite_maximale: parseFloat(formData.quantite_maximale) || 0,
         emplacement: formData.emplacement?.trim() || "",

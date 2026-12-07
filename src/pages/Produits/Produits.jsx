@@ -540,6 +540,9 @@ const Produits = () => {
 
   const stockFields = () => ({
     quantite_stock: parseFloat(formData.quantite_stock) || 0,
+    // Valeur à l'ouverture de la fiche : si elle n'a pas changé, le serveur garde le stock réel
+    // (une vente faite pendant la modification n'est pas effacée)
+    ...(editingProduit ? { quantite_stock_initiale: editingProduit.quantite_stock ?? null } : {}),
     quantite_minimale: parseFloat(formData.quantite_minimale) || 0,
     quantite_maximale: parseFloat(formData.quantite_maximale) || 0,
     emplacement: formData.emplacement?.trim() || "",
