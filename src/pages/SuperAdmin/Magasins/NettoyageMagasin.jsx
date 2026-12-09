@@ -20,7 +20,8 @@ const GROUPES = [
 const STOCKS = [
   { cle: "avant", titre: "Remettre le stock d'avant les tests", aide: "Chaque produit retrouve son stock d'avant sa première opération effacée." },
   { cle: "zero", titre: "Remettre tout le stock à 0", aide: "Le client saisira son vrai stock par un inventaire." },
-  { cle: "garder", titre: "Ne pas toucher au stock", aide: "Le stock et ses mouvements restent tels quels." },
+  { cle: "actuel", titre: "Garder le stock actuel, effacer l'historique", aide: "Les quantités ne changent pas. L'historique des mouvements est vidé et repart d'une ligne « Stock de départ » par produit." },
+  { cle: "garder", titre: "Ne pas toucher au stock", aide: "Le stock et l'historique de ses mouvements restent tels quels." },
 ];
 
 // Ce qu'on peut effacer dans chaque entrepôt choisi (compteurs renvoyés par le serveur)
