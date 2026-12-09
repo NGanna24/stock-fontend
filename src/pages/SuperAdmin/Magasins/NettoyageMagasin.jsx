@@ -12,7 +12,7 @@ import MagasinAdminService from "../../../services/superAdmin/magasinAdminServic
 const GROUPES = [
   { cle: "ventes", titre: "Ventes et encaissements", aide: "Ventes, factures, paiements, caisse, retours clients, relances." },
   { cle: "depenses", titre: "Dépenses", aide: "Les catégories de dépenses sont gardées." },
-  { cle: "achats", titre: "Achats, transferts et inventaires", aide: "Commandes et paiements fournisseurs, réceptions, retours, transferts, inventaires." },
+  { cle: "achats", titre: "Achats et inventaires de la boutique", aide: "Commandes et paiements fournisseurs, réceptions, retours, inventaires, transferts reçus d'entrepôts d'autres patrons." },
   { cle: "clients", titre: "Clients", aide: "Possible seulement si les ventes sont aussi effacées." },
   { cle: "journal", titre: "Journal d'activité", aide: "Les actions faites pendant la formation." },
 ];
@@ -22,6 +22,15 @@ const STOCKS = [
   { cle: "zero", titre: "Remettre tout le stock à 0", aide: "Le client saisira son vrai stock par un inventaire." },
   { cle: "garder", titre: "Ne pas toucher au stock", aide: "Le stock et ses mouvements restent tels quels." },
 ];
+
+// Ce qu'on peut effacer dans chaque entrepôt choisi (compteurs renvoyés par le serveur)
+const GROUPES_ENTREPOT = [
+  { cle: "achats", titre: "Achats et mouvements manuels", aide: "Commandes, réceptions, retours fournisseurs, entrées, sorties et ajustements.", compteurs: ["commandes", "receptions", "retours", "entrees", "sorties", "ajustements"] },
+  { cle: "transferts", titre: "Transferts vers les boutiques", aide: "Les demandes et bons de transfert partis de l'entrepôt.", compteurs: ["transferts"] },
+  { cle: "inventaires", titre: "Inventaires", aide: "Les inventaires faits dans l'entrepôt.", compteurs: ["inventaires"] },
+  { cle: "produits", titre: "Catalogue de l'entrepôt", aide: "Supprime tous les produits de l'entrepôt, et avec eux tout ce qui précède. Le stock repasse à 0.", compteurs: ["produits"] },
+];
+const ENTREPOT_DEFAUT = { ids: [], achats: true, transferts: true, inventaires: true, produits: false, stock: "avant" };
 
 const nombre = (n) => Math.round(Number(n) || 0).toLocaleString("fr-FR").replace(/[  ]/g, " ");
 const totalGroupe = (lignes = []) => lignes.reduce((s, l) => s + (Number(l.nombre) || 0), 0);
@@ -63,7 +72,7 @@ function FenetreNettoyage({ mode, magasin, onClose, onEfface }) {
   const [etape, setEtape] = useState(0); // 0 = choix, 1 à 3 = mots de passe, 4 = terminé
   const [resume, setResume] = useState(null);
   const [chargement, setChargement] = useState(true);
-  const [options, setOptions] = useState({ ventes: true, depenses: true, achats: true, clients: false, journal: true, stock: "avant" });
+  const [options, setOptions] = useState({ ventes: true, depenses: true, achats: true, clients: false, journal: true, stock: "avant", entrepot: ENTREPOT_DEFAUT });
   const [confirmationNom, setConfirmationNom] = useState("");
   const [mdp, setMdp] = useState(["", "", ""]);
   const [envoi, setEnvoi] = useState(false);
@@ -74,7 +83,13 @@ function FenetreNettoyage({ mode, magasin, onClose, onEfface }) {
   useEffect(() => {
     let actif = true;
     MagasinAdminService.resumeDonneesTest(magasin.id_magasin)
-      .then((r) => actif && setResume(r?.data || null))
+      .then((r) => {
+        if (!actif) return;
+        setResume(r?.data || null);
+        // Par défaut, tous les entrepôts du patron sont cochés
+        const ids = (r?.data?.entrepots || []).map((e) => e.id_entrepot);
+        setOptions((o) => ({ ...o, entrepot: { ...o.entrepot, ids } }));
+      })
       .catch((e) => actif && setErreur(messageErreur(e)))
       .finally(() => actif && setChargement(false));
     return () => { actif = false; };
@@ -96,7 +111,16 @@ function FenetreNettoyage({ mode, magasin, onClose, onEfface }) {
     return n;
   });
 
-  const rienChoisi = !supprimer && !GROUPES.some((g) => options[g.cle]) && options.stock === "garder";
+  const oe = options.entrepot;
+  const basculerEntrepot = (cle) => setOptions((o) => ({ ...o, entrepot: { ...o.entrepot, [cle]: !o.entrepot[cle] } }));
+  const basculerIdEntrepot = (id) => setOptions((o) => {
+    const ids = o.entrepot.ids.includes(id) ? o.entrepot.ids.filter((x) => x !== id) : [...o.entrepot.ids, id];
+    return { ...o, entrepot: { ...o.entrepot, ids } };
+  });
+  const entrepotsChoisis = (resume?.entrepots || []).filter((e) => oe.ids.includes(e.id_entrepot));
+  const compte = (cles) => entrepotsChoisis.reduce((s, e) => s + cles.reduce((t, k) => t + (Number(e.compteurs?.[k]) || 0), 0), 0);
+  const rienEntrepot = !oe.ids.length || (!GROUPES_ENTREPOT.some((g) => oe[g.cle]) && oe.stock === "garder");
+  const rienChoisi = !supprimer && !GROUPES.some((g) => options[g.cle]) && options.stock === "garder" && rienEntrepot;
   const nomOk = !supprimer || confirmationNom.trim().toLowerCase() === String(magasin.nom_commercial || "").trim().toLowerCase();
 
   const suivant = async () => {
@@ -184,7 +208,7 @@ function FenetreNettoyage({ mode, magasin, onClose, onEfface }) {
                   </li>
                 ))}
               </ol>
-              <p className="md-nt-sous-titre">Stock des produits</p>
+              <p className="md-nt-sous-titre">Stock des produits de la boutique</p>
               <ol className="md-nt-liste">
                 {STOCKS.map((s) => (
                   <li key={s.cle}>
@@ -195,6 +219,66 @@ function FenetreNettoyage({ mode, magasin, onClose, onEfface }) {
                   </li>
                 ))}
               </ol>
+
+              {/* Entrepôts du patron : chacun se coche, puis on choisit quoi y effacer */}
+              <p className="md-nt-sous-titre">Entrepôts</p>
+              {!resume?.entrepots?.length ? (
+                <p className="md-hint">Ce patron n'a pas d'entrepôt.</p>
+              ) : (
+                <>
+                  <ol className="md-nt-liste">
+                    {resume.entrepots.map((e) => (
+                      <li key={e.id_entrepot}>
+                        <label className="md-nt-option">
+                          <input type="checkbox" checked={oe.ids.includes(e.id_entrepot)} onChange={() => basculerIdEntrepot(e.id_entrepot)} />
+                          <span>
+                            <strong>{e.nom}</strong> · {nombre(e.compteurs?.produits)} produit(s)
+                            <small>
+                              {nombre(e.compteurs?.mouvements)} mouvement(s) de stock, {nombre(e.compteurs?.receptions)} réception(s),
+                              {" "}{nombre(e.compteurs?.transferts)} transfert(s), {nombre(e.compteurs?.inventaires)} inventaire(s)
+                            </small>
+                          </span>
+                        </label>
+                      </li>
+                    ))}
+                  </ol>
+                  {oe.ids.length > 0 && (
+                    <>
+                      <p className="md-nt-sous-titre">À effacer dans {oe.ids.length > 1 ? `les ${oe.ids.length} entrepôts cochés` : "l'entrepôt coché"}</p>
+                      <ol className="md-nt-liste">
+                        {GROUPES_ENTREPOT.map((g) => (
+                          <li key={g.cle}>
+                            <label className="md-nt-option">
+                              <input type="checkbox" checked={oe[g.cle] || (g.cle !== "produits" && oe.produits)}
+                                disabled={g.cle !== "produits" && oe.produits} onChange={() => basculerEntrepot(g.cle)} />
+                              <span>
+                                <strong>{g.titre}</strong> · {nombre(compte(g.compteurs))} élément(s)
+                                <small>{g.aide}</small>
+                              </span>
+                            </label>
+                          </li>
+                        ))}
+                      </ol>
+                      {!oe.produits && (
+                        <>
+                          <p className="md-nt-sous-titre">Stock des produits de l'entrepôt</p>
+                          <ol className="md-nt-liste">
+                            {STOCKS.map((s) => (
+                              <li key={s.cle}>
+                                <label className="md-nt-option">
+                                  <input type="radio" name="stock_entrepot" checked={oe.stock === s.cle}
+                                    onChange={() => setOptions((o) => ({ ...o, entrepot: { ...o.entrepot, stock: s.cle } }))} />
+                                  <span><strong>{s.titre}</strong><small>{s.aide}</small></span>
+                                </label>
+                              </li>
+                            ))}
+                          </ol>
+                        </>
+                      )}
+                    </>
+                  )}
+                </>
+              )}
             </>
           ))}
 
