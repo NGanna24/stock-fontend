@@ -33,6 +33,38 @@ const GROUPES_ENTREPOT = [
 ];
 const ENTREPOT_DEFAUT = { ids: [], achats: true, transferts: true, inventaires: true, produits: false, stock: "avant" };
 
+// Libellés du bilan renvoyé par le serveur (ce qui a vraiment été effacé ou remis)
+const LIBELLES_BILAN = {
+  ventes: "Ventes", factures: "Factures", paiements: "Paiements", retours_clients: "Retours clients",
+  sorties_stock: "Sorties de stock (boutique)", sessions_caisse: "Sessions de caisse", relances: "Relances", alertes: "Alertes",
+  depenses: "Dépenses", transferts: "Transferts reçus", retours_fournisseurs: "Retours fournisseurs", receptions: "Réceptions",
+  paiements_fournisseurs: "Paiements fournisseurs", commandes_achat: "Commandes fournisseurs", entrees_stock: "Entrées de stock (boutique)",
+  inventaires: "Inventaires (boutique)", ajustements: "Ajustements (boutique)", clients: "Clients", journal: "Lignes du journal",
+  mouvements_stock: "Mouvements de stock effacés (boutique)", produits_stock_remis: "Produits dont le stock a été remis (boutique)",
+  produits_stock_depart: "Lignes « Stock de départ » créées (boutique)",
+  mouvements_entrepot: "Mouvements effacés (entrepôt)", produits_entrepot_stock_remis: "Produits dont le stock a été remis (entrepôt)",
+  produits_entrepot_stock_depart: "Lignes « Stock de départ » créées (entrepôt)",
+  entrepot_transferts: "Transferts (entrepôt)", entrepot_retours: "Retours fournisseurs (entrepôt)", entrepot_receptions: "Réceptions (entrepôt)",
+  entrepot_commandes: "Commandes (entrepôt)", entrepot_entrees: "Entrées (entrepôt)", entrepot_sorties: "Sorties (entrepôt)",
+  entrepot_ajustements: "Ajustements (entrepôt)", entrepot_inventaires: "Inventaires (entrepôt)", entrepot_produits: "Produits supprimés (entrepôt)",
+};
+
+function BilanNettoyage({ bilan, options }) {
+  const lignes = Object.entries(bilan || {});
+  const nbEntrepots = options?.entrepot?.ids ? options.entrepot.ids.length : null;
+  return (
+    <>
+      <p className="md-nt-sous-titre">Ce qui a été fait</p>
+      {nbEntrepots === 0 && <p className="md-hint">Aucun entrepôt n'était coché.</p>}
+      {!lignes.length ? <p className="md-hint">Rien à effacer.</p> : (
+        <ol className="md-nt-liste">
+          {lignes.map(([cle, n]) => <li key={cle}>{LIBELLES_BILAN[cle] || cle} : {nombre(n)}</li>)}
+        </ol>
+      )}
+    </>
+  );
+}
+
 const nombre = (n) => Math.round(Number(n) || 0).toLocaleString("fr-FR").replace(/[  ]/g, " ");
 const totalGroupe = (lignes = []) => lignes.reduce((s, l) => s + (Number(l.nombre) || 0), 0);
 const messageErreur = (e) => e?.response?.data?.message || e?.message || "Erreur inattendue";
@@ -311,6 +343,9 @@ function FenetreNettoyage({ mode, magasin, onClose, onEfface }) {
             <div className="md-alert md-alert--success">
               <CheckCircle2 size={14} /> {resultat?.message || "Terminé."}
             </div>
+          )}
+          {etape === 4 && !supprimer && (
+            <BilanNettoyage bilan={resultat?.data?.bilan} options={resultat?.data?.options} />
           )}
         </div>
 
