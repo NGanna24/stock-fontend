@@ -13,6 +13,7 @@ import FournisseurService from "../../../services/fournisseurService";
 import ProduitService from "../../../services/produitService";
 import { useUser } from "../../../context/AuthContext";
 import ConfirmModal from "../../../components/ConfirmModal/ConfirmModal";
+import { correspondRecherche } from "../../../utils/recherche";
 import StockInputWithSelector from "../../../components/StockSelector/StockInputWithSelector";
 import "./Receptions.css";
 import { peutFaire } from '../../../config/rolePermissions';
@@ -75,6 +76,8 @@ const Receptions = () => {
 
   // ============ MODALS ============
   const [showModal, setShowModal] = useState(false);
+  // Colonnes État et Péremption : masquées par défaut pour garder le tableau lisible
+  const [afficherDetails, setAfficherDetails] = useState(false);
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [selectedReception, setSelectedReception] = useState(null);
@@ -263,11 +266,10 @@ const Receptions = () => {
     }
 
     return commandesDisponibles
-      .filter(c =>
-        c.numero_commande?.toLowerCase().includes(term) ||
-        c.fournisseur_nom?.toLowerCase().includes(term) ||
-        new Date(c.date_commande).toLocaleDateString('fr-FR').includes(term)
-      )
+      .filter(c => correspondRecherche(
+        [c.numero_commande, c.fournisseur_nom, new Date(c.date_commande).toLocaleDateString('fr-FR')],
+        term
+      ))
       .slice(0, 50);
   }, [commandesDisponibles, pickerSearch]);
 
@@ -920,7 +922,7 @@ const Receptions = () => {
               ref={pickerInputRef}
               type="text"
               className="rc-picker-input"
-              placeholder="Rechercher par numéro, fournisseur ou date"
+              placeholder="Tapez le numéro de commande (ex : BC-2026-0031) ou le fournisseur"
               value={pickerSearch}
               onChange={(e) => {
                 setPickerSearch(e.target.value);
@@ -942,7 +944,7 @@ const Receptions = () => {
           </div>
         )}
 
-        {pickerOpen && !isSelected && (
+        {!isSelected && (
           <div className="rc-picker-dropdown">
             <div className="rc-picker-dropdown-head">
               {isDefaultList ? (
@@ -996,7 +998,7 @@ const Receptions = () => {
 
             {filteredCommandes.length > 0 && (
               <div className="rc-picker-foot">
-                ↑↓ naviguer · Entrée sélectionner · Échap fermer
+                Cliquez sur une commande, ou ↑↓ puis Entrée
               </div>
             )}
           </div>
@@ -1059,6 +1061,14 @@ const Receptions = () => {
             </button>
             <button
               type="button"
+              className="rc-btn rc-btn--outline rc-btn--sm"
+              onClick={() => setAfficherDetails((v) => !v)}
+              aria-pressed={afficherDetails}
+            >
+              {afficherDetails ? 'Masquer état et péremption' : 'Ajouter état ou péremption'}
+            </button>
+            <button
+              type="button"
               className="rc-btn rc-btn--ghost rc-btn--sm"
               onClick={deselectionnerTout}
               disabled={saving || formData.lignes.length === 0 || lignesValides === 0}
@@ -1080,8 +1090,8 @@ const Receptions = () => {
                 <th className="c-recu">Reçu</th>
                 <th className="c-ecart">Écart</th>
                 <th className="c-prix">Prix d'achat</th>
-                <th className="c-etat">État</th>
-                <th className="c-date">Péremption</th>
+                {afficherDetails && <th className="c-etat">État</th>}
+                {afficherDetails && <th className="c-date">Péremption</th>}
               </tr>
             </thead>
             <tbody>
@@ -1166,6 +1176,8 @@ const Receptions = () => {
                         />
                       </div>
                     </td>
+                    {afficherDetails && (
+                      <>
                     <td className="c-etat" data-titre="État">
                       <select
                         value={ligne.etat_marchandise || 'bon'}
@@ -1188,6 +1200,8 @@ const Receptions = () => {
                         disabled={saving}
                       />
                     </td>
+                      </>
+                    )}
                   </tr>
                 );
               })}
@@ -1547,7 +1561,7 @@ const Receptions = () => {
 
               <section className="rc-section">
                 <div className="rc-section-head">
-                  <h3>Choisir la commande</h3>
+                  <h3>1. Commande reçue</h3>
                   <span className="rc-chip">{commandesDisponibles.length} disponible(s)</span>
                 </div>
                 {renderCommandePicker()}
@@ -1556,7 +1570,7 @@ const Receptions = () => {
               {formData.id_commande_achat && commandeSelectionnee && (
                 <section className="rc-section">
                   <div className="rc-section-head">
-                    <h3>Produits reçus</h3>
+                    <h3>2. Produits reçus</h3>
                     <span className="rc-chip">
                       {formData.lignes.filter(l => l.valide).length} / {formData.lignes.length} validés
                     </span>

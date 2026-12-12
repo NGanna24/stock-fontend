@@ -1,4 +1,5 @@
 // pages/Entrepot/Entrepot.jsx
+import { correspondRecherche } from '../../utils/recherche';
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
     Warehouse, Plus, AlertCircle, CheckCircle, Loader, X,
@@ -1126,21 +1127,11 @@ export default function Entrepot() {
                 if (stockFilter === 'out' && state !== 'out') return false;
             }
             if (!q) return true;
-            const haystack = [
-                p.nom,
-                p.description,
-                p.categorie_nom,
-                p.marque_nom,
-                p.modele_nom,
-                p.fournisseur_nom,
-                p.emplacement,
-                p.rayon,
-                p.etagere,
-            ]
-                .filter(Boolean)
-                .join(' ')
-                .toLowerCase();
-            return haystack.includes(q);
+            // Recherche tolérante : chaque mot séparément, modèle sans tiret (« gn125 »), pluriel, accents
+            return correspondRecherche([
+                p.nom, p.description, p.categorie_nom, p.marque_nom, p.modele_nom,
+                p.fournisseur_nom, p.emplacement, p.rayon, p.etagere,
+            ], q);
         });
     }, [produits, searchQuery, stockFilter, dossierZone, dossierRayon]);
 

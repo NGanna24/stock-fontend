@@ -61,10 +61,23 @@ export function preparerFacture(data) {
   const total = parseFloat(d.montant_total || 0);
   const paye = (d.paiements || []).reduce((s, p) => s + parseFloat(p.montant || 0), 0);
   const reste = Math.max(0, total - paye);
+  // Le même modèle sert au bon de commande fournisseur (data.document.type === 'bon_commande')
+  const bon = d.document?.type === 'bon_commande';
+  const doc = {
+    bon,
+    titre: bon ? 'BON DE COMMANDE' : 'FACTURE',
+    aQui: bon ? 'COMMANDÉ À' : 'FACTURÉ À',
+    tiers: bon ? 'FOURNISSEUR' : 'CLIENT',
+    tiersLib: bon ? 'Fournisseur' : 'Client',
+    type: bon ? 'bon_commande' : 'facture',
+    infos: Array.isArray(d.document?.infos) ? d.document.infos.filter((x) => x && x[1]) : null,
+    totalLib: bon ? 'Total de la commande' : 'Total de la facture',
+  };
   const logo = magasin.logo_url ? (magasin.logo_url.startsWith('http') ? magasin.logo_url : `${API_BASE_URL}${magasin.logo_url}`) : null;
   const nom = magasin.nom_commercial || 'Mon magasin';
   return {
-    d, magasin, lignes, total, paye, reste, logo, nom,
+    d, magasin, lignes, total, paye, reste, logo, nom, doc,
+    totalTexte: bon && !(total > 0) ? 'À définir à la réception' : montant(total),
     initiales: nom.split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase(),
     adresse: [magasin.quartier, magasin.ville, magasin.pays].filter(Boolean).join(', '),
     telephones: [magasin.telephone, magasin.telephone2].filter(Boolean).join(' / '),
@@ -78,7 +91,9 @@ export function preparerFacture(data) {
       magasin.numero_nif && `NIF : ${magasin.numero_nif}`,
       magasin.numero_contribuable && `N° Contribuable : ${magasin.numero_contribuable}`,
     ].filter(Boolean),
-    conditions: d.notes || 'Merci pour votre confiance. Tout retard de paiement peut entraîner des pénalités conformément à nos conditions générales de vente.',
+    conditions: d.notes || (bon
+      ? 'Merci de nous livrer les articles ci-dessus aux quantités indiquées et de joindre ce bon à la livraison.'
+      : 'Merci pour votre confiance. Tout retard de paiement peut entraîner des pénalités conformément à nos conditions générales de vente.'),
   };
 }
 
@@ -143,14 +158,14 @@ export function FactureModerne({ data }) {
             </View>
           </View>
           <View>
-            <Text style={m.titre}>FACTURE</Text>
+            <Text style={[m.titre, f.doc.bon ? { fontSize: 20 } : {}]}>{f.doc.titre}</Text>
             <Text style={m.numero}>{f.d.numero_facture}</Text>
           </View>
         </View>
 
         <View style={m.cartes} wrap={false}>
           <View style={[m.carte, { marginRight: 12 }]}>
-            <Text style={m.carteTitre}>FACTURÉ À</Text>
+            <Text style={m.carteTitre}>{f.doc.aQui}</Text>
             <Text style={m.client}>{f.d.nomclient || '-'}</Text>
             {f.d.adresse ? <Text style={m.petit}>{f.d.adresse}</Text> : null}
             {f.d.telephone ? <Text style={m.petit}>Tél : {f.d.telephone}</Text> : null}
@@ -158,11 +173,15 @@ export function FactureModerne({ data }) {
           </View>
           <View style={m.carte}>
             <Text style={m.carteTitre}>DÉTAILS</Text>
-            <View style={m.ligneInfo}><Text style={m.infoLib}>Date</Text><Text style={m.infoVal}>{f.date}</Text></View>
-            <View style={m.ligneInfo}><Text style={m.infoLib}>Échéance</Text><Text style={m.infoVal}>{f.echeance}</Text></View>
-            <View style={m.ligneInfo}><Text style={m.infoLib}>Statut</Text><Text style={m.infoVal}>{f.statut}</Text></View>
-            <View style={m.ligneInfo}><Text style={m.infoLib}>Paiement</Text><Text style={m.infoVal}>{f.mode}</Text></View>
-            {f.d.numero_commande ? <View style={m.ligneInfo}><Text style={m.infoLib}>Commande</Text><Text style={m.infoVal}>{f.d.numero_commande}</Text></View> : null}
+            {f.doc.infos ? f.doc.infos.map(([lib, val]) => (
+              <View key={lib} style={m.ligneInfo}><Text style={m.infoLib}>{lib}</Text><Text style={m.infoVal}>{val}</Text></View>
+            )) : <>
+              <View style={m.ligneInfo}><Text style={m.infoLib}>Date</Text><Text style={m.infoVal}>{f.date}</Text></View>
+              <View style={m.ligneInfo}><Text style={m.infoLib}>Échéance</Text><Text style={m.infoVal}>{f.echeance}</Text></View>
+              <View style={m.ligneInfo}><Text style={m.infoLib}>Statut</Text><Text style={m.infoVal}>{f.statut}</Text></View>
+              <View style={m.ligneInfo}><Text style={m.infoLib}>Paiement</Text><Text style={m.infoVal}>{f.mode}</Text></View>
+              {f.d.numero_commande ? <View style={m.ligneInfo}><Text style={m.infoLib}>Commande</Text><Text style={m.infoVal}>{f.d.numero_commande}</Text></View> : null}
+            </>}
           </View>
         </View>
 
@@ -185,20 +204,30 @@ export function FactureModerne({ data }) {
             <Text style={m.condTitre}>Conditions</Text>
             <Text style={m.condTexte}>{f.conditions}</Text>
             <View style={m.signature}>
-              <CachetSignature type="facture" paiement={f.paiement} />
+              <CachetSignature type={f.doc.type} paiement={f.paiement} />
               <View style={m.signTrait} />
               <Text style={{ fontSize: 8.5, fontWeight: 'bold' }}>{f.nom}</Text>
               <Text style={m.petit}>Signature autorisée</Text>
             </View>
           </View>
-          <View style={m.totaux}>
-            <View style={m.totLigne}><Text style={m.infoLib}>Total de la facture</Text><Text style={m.infoVal}>{montant(f.total)}</Text></View>
-            <View style={m.totLigne}><Text style={m.infoLib}>Déjà payé</Text><Text style={m.infoVal}>{montant(f.paye)}</Text></View>
-            <View style={m.totBoite}>
-              <Text style={m.totBoiteLib}>{f.reste > 0 ? 'RESTE À PAYER' : 'TOTAL PAYÉ'}</Text>
-              <Text style={m.totBoiteVal}>{montant(f.reste > 0 ? f.reste : f.total)}</Text>
+          {f.doc.bon ? (
+            <View style={m.totaux}>
+              <View style={m.totLigne}><Text style={m.infoLib}>Articles</Text><Text style={m.infoVal}>{f.lignes.length}</Text></View>
+              <View style={m.totBoite}>
+                <Text style={m.totBoiteLib}>TOTAL</Text>
+                <Text style={[m.totBoiteVal, f.total > 0 ? {} : { fontSize: 10 }]}>{f.totalTexte}</Text>
+              </View>
             </View>
-          </View>
+          ) : (
+            <View style={m.totaux}>
+              <View style={m.totLigne}><Text style={m.infoLib}>Total de la facture</Text><Text style={m.infoVal}>{montant(f.total)}</Text></View>
+              <View style={m.totLigne}><Text style={m.infoLib}>Déjà payé</Text><Text style={m.infoVal}>{montant(f.paye)}</Text></View>
+              <View style={m.totBoite}>
+                <Text style={m.totBoiteLib}>{f.reste > 0 ? 'RESTE À PAYER' : 'TOTAL PAYÉ'}</Text>
+                <Text style={m.totBoiteVal}>{montant(f.reste > 0 ? f.reste : f.total)}</Text>
+              </View>
+            </View>
+          )}
         </View>
 
         <View style={m.pied} fixed>
@@ -258,7 +287,7 @@ export function FactureEpure({ data }) {
             {f.telephones ? <Text style={e.petit}>{f.telephones}</Text> : null}
           </View>
           <View>
-            <Text style={e.titre}>FACTURE</Text>
+            <Text style={e.titre}>{f.doc.titre}</Text>
             <Text style={e.numero}>{f.d.numero_facture}</Text>
             <Text style={e.date}>du {f.date}</Text>
           </View>
@@ -266,17 +295,23 @@ export function FactureEpure({ data }) {
 
         <View style={e.bloc} wrap={false}>
           <View>
-            <Text style={e.lib}>CLIENT</Text>
+            <Text style={e.lib}>{f.doc.tiers}</Text>
             <Text style={e.client}>{f.d.nomclient || '-'}</Text>
             {f.d.telephone ? <Text style={e.petit}>{f.d.telephone}</Text> : null}
             {f.d.adresse ? <Text style={e.petit}>{f.d.adresse}</Text> : null}
           </View>
-          <View style={e.meta}>
-            <Text style={e.lib}>ÉCHÉANCE</Text>
-            <Text style={{ fontWeight: 'bold' }}>{f.echeance}</Text>
-            <Text style={[e.petit, { marginTop: 6 }]}>{f.statut} · {f.mode}</Text>
-            {f.d.numero_commande ? <Text style={e.petit}>Commande {f.d.numero_commande}</Text> : null}
-          </View>
+          {f.doc.infos ? (
+            <View style={e.meta}>
+              {f.doc.infos.map(([lib, val]) => <Text key={lib} style={e.petit}>{lib} : {val}</Text>)}
+            </View>
+          ) : (
+            <View style={e.meta}>
+              <Text style={e.lib}>ÉCHÉANCE</Text>
+              <Text style={{ fontWeight: 'bold' }}>{f.echeance}</Text>
+              <Text style={[e.petit, { marginTop: 6 }]}>{f.statut} · {f.mode}</Text>
+              {f.d.numero_commande ? <Text style={e.petit}>Commande {f.d.numero_commande}</Text> : null}
+            </View>
+          )}
         </View>
 
         <View style={e.thead} fixed>
@@ -293,19 +328,28 @@ export function FactureEpure({ data }) {
           </View>
         ))}
 
-        <View style={e.totaux} wrap={false}>
-          <View style={e.totLigne}><Text style={{ color: C.gris }}>Total</Text><Text>{montant(f.total)}</Text></View>
-          <View style={e.totLigne}><Text style={{ color: C.gris }}>Payé</Text><Text>{montant(f.paye)}</Text></View>
-          <View style={e.totFinal}>
-            <Text style={e.totFinalLib}>{f.reste > 0 ? 'Reste à payer' : 'Total payé'}</Text>
-            <Text style={e.totFinalVal}>{montant(f.reste > 0 ? f.reste : f.total)}</Text>
+        {f.doc.bon ? (
+          <View style={e.totaux} wrap={false}>
+            <View style={e.totFinal}>
+              <Text style={e.totFinalLib}>Total de la commande</Text>
+              <Text style={[e.totFinalVal, f.total > 0 ? {} : { fontSize: 10 }]}>{f.totalTexte}</Text>
+            </View>
           </View>
-        </View>
+        ) : (
+          <View style={e.totaux} wrap={false}>
+            <View style={e.totLigne}><Text style={{ color: C.gris }}>Total</Text><Text>{montant(f.total)}</Text></View>
+            <View style={e.totLigne}><Text style={{ color: C.gris }}>Payé</Text><Text>{montant(f.paye)}</Text></View>
+            <View style={e.totFinal}>
+              <Text style={e.totFinalLib}>{f.reste > 0 ? 'Reste à payer' : 'Total payé'}</Text>
+              <Text style={e.totFinalVal}>{montant(f.reste > 0 ? f.reste : f.total)}</Text>
+            </View>
+          </View>
+        )}
 
         <View style={e.bas} wrap={false} minPresenceAhead={120}>
           <Text style={e.cond}>{f.conditions}</Text>
           <View style={e.sign}>
-            <CachetSignature type="facture" paiement={f.paiement} />
+            <CachetSignature type={f.doc.type} paiement={f.paiement} />
             <View style={e.signTrait} />
             <Text style={{ fontSize: 8 }}>{f.nom}</Text>
           </View>
@@ -367,17 +411,21 @@ export function FactureCompact({ data }) {
             </View>
           </View>
           <View>
-            <Text style={k.titre}>FACTURE {f.d.numero_facture}</Text>
-            <Text style={[k.petit, { textAlign: 'right' }]}>du {f.date} · échéance {f.echeance}</Text>
+            <Text style={k.titre}>{f.doc.titre} {f.d.numero_facture}</Text>
+            <Text style={[k.petit, { textAlign: 'right' }]}>du {f.date}{f.doc.bon ? '' : ` · échéance ${f.echeance}`}</Text>
           </View>
         </View>
 
         <View style={k.infos} wrap={false}>
-          <View style={k.infoCol}><Text style={k.lib}>CLIENT</Text><Text style={k.val}>{f.d.nomclient || '-'}</Text>
+          <View style={k.infoCol}><Text style={k.lib}>{f.doc.tiers}</Text><Text style={k.val}>{f.d.nomclient || '-'}</Text>
             {f.d.telephone ? <Text style={k.petit}>{f.d.telephone}</Text> : null}</View>
-          <View style={k.infoCol}><Text style={k.lib}>STATUT</Text><Text style={k.val}>{f.statut}</Text></View>
-          <View style={k.infoCol}><Text style={k.lib}>PAIEMENT</Text><Text style={k.val}>{f.mode}</Text></View>
-          {f.d.numero_commande ? <View style={k.infoCol}><Text style={k.lib}>COMMANDE</Text><Text style={k.val}>{f.d.numero_commande}</Text></View> : null}
+          {f.doc.infos ? f.doc.infos.map(([lib, val]) => (
+            <View key={lib} style={k.infoCol}><Text style={k.lib}>{lib.toUpperCase()}</Text><Text style={k.val}>{val}</Text></View>
+          )) : <>
+            <View style={k.infoCol}><Text style={k.lib}>STATUT</Text><Text style={k.val}>{f.statut}</Text></View>
+            <View style={k.infoCol}><Text style={k.lib}>PAIEMENT</Text><Text style={k.val}>{f.mode}</Text></View>
+            {f.d.numero_commande ? <View style={k.infoCol}><Text style={k.lib}>COMMANDE</Text><Text style={k.val}>{f.d.numero_commande}</Text></View> : null}
+          </>}
           <View style={k.infoCol}><Text style={k.lib}>LIGNES</Text><Text style={k.val}>{f.lignes.length}</Text></View>
         </View>
 
@@ -399,19 +447,28 @@ export function FactureCompact({ data }) {
           <View style={{ flex: 1, marginRight: 12 }}>
             <Text style={k.cond}>{f.conditions}</Text>
             <View style={k.sign}>
-              <CachetSignature type="facture" paiement={f.paiement} />
+              <CachetSignature type={f.doc.type} paiement={f.paiement} />
               <View style={k.signTrait} />
               <Text style={k.petit}>{f.nom}</Text>
             </View>
           </View>
-          <View style={k.totaux}>
-            <View style={k.totLigne}><Text style={{ color: C.gris }}>Total</Text><Text style={{ fontWeight: 'bold' }}>{montant(f.total)}</Text></View>
-            <View style={k.totLigne}><Text style={{ color: C.gris }}>Payé</Text><Text style={{ fontWeight: 'bold' }}>{montant(f.paye)}</Text></View>
-            <View style={k.totFinal}>
-              <Text style={k.totFinalTxt}>{f.reste > 0 ? 'Reste à payer' : 'Payé'}</Text>
-              <Text style={k.totFinalTxt}>{montant(f.reste > 0 ? f.reste : f.total)}</Text>
+          {f.doc.bon ? (
+            <View style={k.totaux}>
+              <View style={k.totFinal}>
+                <Text style={k.totFinalTxt}>Total commande</Text>
+                <Text style={[k.totFinalTxt, f.total > 0 ? {} : { fontSize: 8 }]}>{f.totalTexte}</Text>
+              </View>
             </View>
-          </View>
+          ) : (
+            <View style={k.totaux}>
+              <View style={k.totLigne}><Text style={{ color: C.gris }}>Total</Text><Text style={{ fontWeight: 'bold' }}>{montant(f.total)}</Text></View>
+              <View style={k.totLigne}><Text style={{ color: C.gris }}>Payé</Text><Text style={{ fontWeight: 'bold' }}>{montant(f.paye)}</Text></View>
+              <View style={k.totFinal}>
+                <Text style={k.totFinalTxt}>{f.reste > 0 ? 'Reste à payer' : 'Payé'}</Text>
+                <Text style={k.totFinalTxt}>{montant(f.reste > 0 ? f.reste : f.total)}</Text>
+              </View>
+            </View>
+          )}
         </View>
 
         <View style={k.pied} fixed>

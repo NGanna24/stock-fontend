@@ -20,6 +20,7 @@ import "./CommandesAchats.css";
 import { peutFaire } from '../../../config/rolePermissions';
 
 import { exporterExcel } from "../../../utils/exportExcel";
+import { correspondRecherche, cleTexte } from "../../../utils/recherche";
 /* ============================================================
    CONSTANTES & UTILITAIRES
    ============================================================ */
@@ -263,8 +264,6 @@ const CommandesAchat = () => {
   const [unitesVente, setUnitesVente] = useState([]);
   const [selectedUnite, setSelectedUnite] = useState(null);
   const [loadingUnites, setLoadingUnites] = useState(false);
-  const [editingLigneIndex, setEditingLigneIndex] = useState(null);
-  const [editBackup, setEditBackup] = useState(null);
   const [fournisseurSearch, setFournisseurSearch] = useState("");
   const [produitSearch, setProduitSearch] = useState("");
   const unitesReq = useRef(0);
@@ -482,10 +481,10 @@ const CommandesAchat = () => {
   const selectedFournisseur = fournisseurs.find((f) => String(f.id_fournisseur) === String(formData.id_fournisseur));
 
   const produitsFiltres = useMemo(() => {
-    if (!formData.id_fournisseur) return [];
     // Entrepôt : produits de l'entrepôt + produits du magasin qui n'y sont pas encore
     // (id négatif = produit du magasin, créé à l'entrepôt à la réception)
-    const cle = (p) => [p.nom, p.id_marque ?? "", p.id_modele ?? ""].map((v) => String(v).trim().toLowerCase()).join("|");
+    // Même clé que le serveur : « Amortisseurs » et « amortisseur » sont le même produit
+    const cle = (p) => [cleTexte(p.nom), p.id_marque ?? "", p.id_modele ?? ""].join("|");
     const dejaALEntrepot = new Set(produitsEntrepot.map(cle));
     const catalogue = isEntrepot
       ? [
@@ -493,7 +492,10 @@ const CommandesAchat = () => {
           ...produits.filter((p) => !dejaALEntrepot.has(cle(p))).map((p) => ({ ...p, id_produit: -p.id_produit })),
         ]
       : produits;
-    return catalogue.filter((p) => Number(p.id_fournisseur) === Number(formData.id_fournisseur));
+    // Tous les produits restent commandables ; ceux du fournisseur choisi passent en premier
+    const idF = Number(formData.id_fournisseur) || null;
+    const marques = catalogue.map((p) => ({ ...p, autreFournisseur: !!idF && Number(p.id_fournisseur) !== idF }));
+    return idF ? [...marques.filter((p) => !p.autreFournisseur), ...marques.filter((p) => p.autreFournisseur)] : marques;
   }, [produits, produitsEntrepot, isEntrepot, formData.id_fournisseur]);
 
   const fournisseursListe = useMemo(() => {
@@ -508,10 +510,10 @@ const CommandesAchat = () => {
 
   const produitsListe = useMemo(() => {
     const q = (selectedProduit && produitSearch === produitLabel(selectedProduit) ? "" : produitSearch).trim().toLowerCase();
-    if (!q) return produitsFiltres;
-    return produitsFiltres.filter((p) =>
-      [p.nom, p.modele_nom, p.reference].some((v) => v?.toLowerCase().includes(q))
-    );
+    if (!q) return produitsFiltres.slice(0, 200);
+    return produitsFiltres
+      .filter((p) => correspondRecherche([p.nom, p.modele_nom, p.marque_nom, p.reference], q))
+      .slice(0, 200);
   }, [produitsFiltres, produitSearch, selectedProduit]);
 
   const resetLigneForm = () => {
@@ -524,18 +526,12 @@ const CommandesAchat = () => {
 
   const onFournisseurText = (text) => {
     setFournisseurSearch(text);
-    if (formData.id_fournisseur) {
-      setFormData((fd) => ({ ...fd, id_fournisseur: "" }));
-      resetLigneForm();
-      setProduitSearch("");
-    }
+    if (formData.id_fournisseur) setFormData((fd) => ({ ...fd, id_fournisseur: "" }));
   };
 
   const selectFournisseur = (f) => {
     setFormData((fd) => ({ ...fd, id_fournisseur: f.id_fournisseur }));
     setFournisseurSearch(f.nom);
-    setProduitSearch("");
-    resetLigneForm();
     setTimeout(() => produitInputRef.current?.focus(), 50);
   };
 
@@ -656,46 +652,22 @@ const CommandesAchat = () => {
   const removeLigne = (index) =>
     setFormData((fd) => ({ ...fd, lignes: fd.lignes.filter((_, i) => i !== index) }));
 
-  const startEditLigne = (index) => {
-    setEditBackup({ ...formData.lignes[index] });
-    setEditingLigneIndex(index);
-  };
-
-  const cancelEditLigne = () => {
-    if (editingLigneIndex !== null && editBackup) {
-      setFormData((fd) => ({
-        ...fd,
-        lignes: fd.lignes.map((l, i) => (i === editingLigneIndex ? editBackup : l)),
-      }));
-    }
-    setEditBackup(null);
-    setEditingLigneIndex(null);
-  };
-
+  // Quantité et prix se modifient directement dans le tableau
   const updateLigne = (index, field, value) =>
     setFormData((fd) => ({
       ...fd,
-      lignes: fd.lignes.map((l, i) => (i === index ? { ...l, [field]: value } : l)),
+      lignes: fd.lignes.map((l, i) => {
+        if (i !== index) return l;
+        if (field === "quantite") {
+          const v = String(value).replace(/[^0-9]/g, "");
+          return { ...l, quantite: v, quantite_totale_base: (parseInt(v, 10) || 0) * (l.quantite_base || 1) };
+        }
+        if (field === "prix_achat") return { ...l, prix_achat: String(value).replace(/[^0-9,.]/g, "") };
+        return { ...l, [field]: value };
+      }),
     }));
 
-  const saveLigneEdit = (index) => {
-    const ligne = formData.lignes[index];
-    const q = parseInt(ligne.quantite, 10) || 0;
-    if (q <= 0) return showNotification("Quantité invalide", "warning");
-    const p = parsePrix(ligne.prix_achat);
-    setFormData((fd) => ({
-      ...fd,
-      lignes: fd.lignes.map((l, i) =>
-        i === index
-          ? { ...l, quantite: q, prix_achat: p > 0 ? p : null, quantite_totale_base: q * (l.quantite_base || 1) }
-          : l
-      ),
-    }));
-    setEditBackup(null);
-    setEditingLigneIndex(null);
-  };
-
-  const totalCommande = formData.lignes.reduce((s, l) => s + num(l.quantite) * num(l.prix_achat), 0);
+  const totalCommande = formData.lignes.reduce((s, l) => s + num(l.quantite) * parsePrix(l.prix_achat), 0);
 
   /* ============================================================
      ACTIONS
@@ -712,8 +684,6 @@ const CommandesAchat = () => {
     setFournisseurSearch("");
     setProduitSearch("");
     resetLigneForm();
-    setEditingLigneIndex(null);
-    setEditBackup(null);
     setModalError(null);
     setShowModal(true);
   };
@@ -749,9 +719,7 @@ const CommandesAchat = () => {
       setFournisseurSearch(f ? f.nom : c.fournisseur_nom || "");
       setProduitSearch("");
       resetLigneForm();
-      setEditingLigneIndex(null);
-      setEditBackup(null);
-      setModalError(null);
+          setModalError(null);
       setShowModal(true);
     } catch (e) {
       console.error("❌ Erreur chargement commande:", e);
@@ -779,7 +747,8 @@ const CommandesAchat = () => {
   const handleSave = async () => {
     if (!formData.id_fournisseur) return setModalError("Sélectionnez un fournisseur.");
     if (formData.lignes.length === 0) return setModalError("Ajoutez au moins un produit.");
-    if (editingLigneIndex !== null) return setModalError("Validez ou annulez la modification de la ligne en cours.");
+    const ligneVide = formData.lignes.findIndex((l) => !(parseInt(l.quantite, 10) > 0));
+    if (ligneVide !== -1) return setModalError(`Indiquez une quantité pour « ${formData.lignes[ligneVide].produit_nom} ».`);
 
     setSaving(true);
     setModalError(null);
@@ -797,9 +766,9 @@ const CommandesAchat = () => {
           id_unite_vente: l.id_unite_vente,
           nom_unite_vente: l.nom_unite_vente,
           quantite_base: l.quantite_base,
-          quantite: l.quantite,
-          quantite_totale_base: l.quantite_totale_base,
-          prix_achat: l.prix_achat,
+          quantite: parseInt(l.quantite, 10),
+          quantite_totale_base: parseInt(l.quantite, 10) * (l.quantite_base || 1),
+          prix_achat: parsePrix(l.prix_achat) > 0 ? parsePrix(l.prix_achat) : null,
         })),
       };
       const response = editingCommande
@@ -1257,8 +1226,8 @@ const toggleSelect = (id) =>
               <div className="ca-sheet-title">
                 <span className="ca-sheet-mark"><ShoppingBasket size={21} /></span>
                 <div>
-                  <h2>{editingCommande ? "Modifier la commande" : "Nouvelle commande d'achat"}</h2>
-                  <p>{editingCommande ? `Commande ${editingCommande.numero_commande}` : "Choisissez un fournisseur, puis composez la commande"}{isEntrepot ? ` · Livraison : entrepôt ${currentEntrepot?.nom || ""}` : ""}</p>
+                  <h2>{editingCommande ? `Modifier la commande ${editingCommande.numero_commande}` : "Nouvelle commande"}</h2>
+                  <p>{isEntrepot ? `Livraison à l'entrepôt ${currentEntrepot?.nom || ""}` : "Livraison au magasin"}</p>
                 </div>
               </div>
               <button className="ca-sheet-close" onClick={closeForm} aria-label="Fermer"><X size={20} /></button>
@@ -1270,279 +1239,216 @@ const toggleSelect = (id) =>
                   <div className="ca-alert" role="alert"><AlertCircle size={16} />{modalError}</div>
                 )}
 
-                {/* Étape 1 */}
-                <section className="ca-step">
-                  <div className="ca-step-rail"><span className={`ca-step-n ${formData.id_fournisseur ? "is-done" : ""}`}>{formData.id_fournisseur ? <Check size={14} /> : 1}</span></div>
-                  <div className="ca-step-body">
-                    <h3>Fournisseur</h3>
-                    <div className="ca-field-row">
-                      <div className="ca-field ca-field--grow">
-                        <Combobox
-                          icon={Building}
-                          value={fournisseurSearch}
-                          onChange={onFournisseurText}
-                          items={fournisseursListe}
-                          getKey={(f) => f.id_fournisseur}
-                          selectedKey={formData.id_fournisseur}
-                          onSelect={selectFournisseur}
-                          placeholder="Rechercher un fournisseur"
-                          emptyText="Aucun fournisseur trouvé"
-                          disabled={saving || formData.lignes.length > 0}
-                          renderItem={(f) => (
-                            <>
-                              <div className="ca-opt-main">
-                                <span className="ca-opt-name">{f.nom}</span>
-                                <span className="ca-opt-sub">
-                                  {f.ville && <span><MapPin size={12} /> {f.ville}</span>}
-                                  {f.telephone && <span><Phone size={12} /> {f.telephone}</span>}
-                                  {f.email && <span><Mail size={12} /> {f.email}</span>}
-                                </span>
-                              </div>
-                            </>
-                          )}
-                        />
-                      </div>
-                      <div className="ca-field ca-field--date">
-                        <input
-                          type="date"
-                          className="ca-input"
-                          value={formData.date_commande}
-                          onChange={(e) => setFormData((fd) => ({ ...fd, date_commande: e.target.value }))}
-                          disabled={saving}
-                          aria-label="Date de la commande"
-                        />
-                      </div>
-                    </div>
-                    {formData.lignes.length > 0 && (
-                      <p className="ca-hint">Retirez tous les produits pour changer de fournisseur.</p>
-                    )}
+                {/* 1. Fournisseur et date */}
+                <section className="ca-bloc">
+                  <h3 className="ca-bloc-titre"><span className="ca-bloc-n">1</span>Fournisseur et date</h3>
+                  <div className="ca-entete">
+                    <label className="ca-addfield">
+                      <span className="ca-addlabel">Fournisseur</span>
+                      <Combobox
+                        icon={Building}
+                        value={fournisseurSearch}
+                        onChange={onFournisseurText}
+                        items={fournisseursListe}
+                        getKey={(f) => f.id_fournisseur}
+                        selectedKey={formData.id_fournisseur}
+                        onSelect={selectFournisseur}
+                        placeholder="Rechercher un fournisseur"
+                        emptyText="Aucun fournisseur trouvé"
+                        disabled={saving}
+                        renderItem={(f) => (
+                          <div className="ca-opt-main">
+                            <span className="ca-opt-name">{f.nom}</span>
+                            <span className="ca-opt-sub">
+                              {f.ville && <span><MapPin size={12} /> {f.ville}</span>}
+                              {f.telephone && <span><Phone size={12} /> {f.telephone}</span>}
+                            </span>
+                          </div>
+                        )}
+                      />
+                    </label>
+                    <label className="ca-addfield">
+                      <span className="ca-addlabel">Date de la commande</span>
+                      <input
+                        type="date"
+                        className="ca-input"
+                        value={formData.date_commande}
+                        onChange={(e) => setFormData((fd) => ({ ...fd, date_commande: e.target.value }))}
+                        disabled={saving}
+                      />
+                    </label>
                   </div>
                 </section>
 
-                {/* Étape 2 */}
-                <section className={`ca-step ${!formData.id_fournisseur ? "is-locked" : ""}`}>
-                  <div className="ca-step-rail"><span className={`ca-step-n ${formData.lignes.length ? "is-done" : ""}`}>{formData.lignes.length ? <Check size={14} /> : 2}</span></div>
-                  <div className="ca-step-body">
-                    <h3>Produits <span className="ca-step-count">{formData.lignes.length}</span></h3>
+                {/* 2. Produits */}
+                <section className="ca-bloc">
+                  <h3 className="ca-bloc-titre"><span className="ca-bloc-n">2</span>Produits à commander <span className="ca-step-count">{formData.lignes.length}</span></h3>
 
-                    <div className="ca-addbar">
-                      <div className="ca-addbar-search">
-                        <Combobox
-                          icon={Search}
-                          name="produit_search"
-                          inputRef={produitInputRef}
-                          value={produitSearch}
-                          onChange={onProduitText}
-                          items={produitsListe}
-                          getKey={(p) => p.id_produit}
-                          selectedKey={ligneForm.id_produit}
-                          onSelect={selectProduit}
-                          placeholder={formData.id_fournisseur ? "Rechercher une pièce, un modèle, une référence" : "Choisissez d'abord un fournisseur"}
-                          emptyText="Aucun produit trouvé pour ce fournisseur"
-                          disabled={saving || !formData.id_fournisseur || editingLigneIndex !== null}
-                          renderItem={(p) => (
-                            <>
-                              <div className="ca-opt-main">
-                                <span className="ca-opt-name">{p.nom}</span>
-                                <span className="ca-opt-sub">
-                                  {p.modele_nom && <span>{p.modele_nom}</span>}
-                                  {p.reference && <span>Réf. {p.reference}</span>}
-                                </span>
-                              </div>
-                              <span className="ca-opt-price">
-                                {p.prix_achat && parseFloat(p.prix_achat) > 0 ? formatMontant(p.prix_achat) : "Prix à définir"}
+                  <div className="ca-ajout">
+                    <label className="ca-addfield ca-ajout-produit">
+                      <span className="ca-addlabel">Produit (nom, modèle ou marque)</span>
+                      <Combobox
+                        icon={Search}
+                        name="produit_search"
+                        inputRef={produitInputRef}
+                        value={produitSearch}
+                        onChange={onProduitText}
+                        items={produitsListe}
+                        getKey={(p) => p.id_produit}
+                        selectedKey={ligneForm.id_produit}
+                        onSelect={selectProduit}
+                        placeholder="Ex : amortisseur GN125"
+                        emptyText="Aucun produit trouvé"
+                        disabled={saving}
+                        renderItem={(p) => (
+                          <>
+                            <div className="ca-opt-main">
+                              <span className="ca-opt-name">{p.nom}</span>
+                              <span className="ca-opt-sub">
+                                {p.modele_nom && <span>{p.modele_nom}</span>}
+                                {p.marque_nom && <span>{p.marque_nom}</span>}
+                                {p.autreFournisseur && <span className="ca-opt-autre">Autre fournisseur</span>}
                               </span>
-                            </>
-                          )}
-                        />
-                      </div>
+                            </div>
+                            <span className="ca-opt-price">
+                              {p.prix_achat && parseFloat(p.prix_achat) > 0 ? formatMontant(p.prix_achat) : "Prix à définir"}
+                            </span>
+                          </>
+                        )}
+                      />
+                    </label>
+                    <label className="ca-addfield">
+                      <span className="ca-addlabel">Unité</span>
+                      <select
+                        className="ca-input"
+                        value={selectedUnite ? String(unitesVente.indexOf(selectedUnite)) : ""}
+                        onChange={(e) => { const u = unitesVente[Number(e.target.value)]; if (u) handleUniteChange(u); }}
+                        disabled={saving || !ligneForm.id_produit || loadingUnites}
+                      >
+                        {!ligneForm.id_produit && <option value="">—</option>}
+                        {loadingUnites && <option value="">Chargement…</option>}
+                        {unitesVente.map((u, idx) => (
+                          <option key={u.id_unite_vente ?? `base-${idx}`} value={String(idx)}>
+                            {u.nom}{u.quantite_base > 1 ? ` (${u.quantite_base} pièces)` : ""}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="ca-addfield">
+                      <span className="ca-addlabel">Quantité</span>
+                      <input
+                        ref={qteRef}
+                        type="text"
+                        inputMode="numeric"
+                        name="quantite"
+                        className="ca-input ca-input--qty"
+                        placeholder="0"
+                        value={ligneForm.quantite}
+                        onChange={handleLigneChange}
+                        onKeyDown={(e) => e.key === "Enter" && addLigne()}
+                        disabled={saving || !ligneForm.id_produit}
+                      />
+                    </label>
+                    <label className="ca-addfield">
+                      <span className="ca-addlabel">Prix d'achat</span>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        name="prix_achat"
+                        className="ca-input ca-input--price"
+                        placeholder="Facultatif"
+                        value={ligneForm.prix_achat || ""}
+                        onChange={handleLigneChange}
+                        onKeyDown={(e) => e.key === "Enter" && addLigne()}
+                        disabled={saving || !ligneForm.id_produit}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      className="ca-addbtn"
+                      onClick={addLigne}
+                      disabled={saving || !ligneForm.id_produit || previewQte <= 0}
+                    >
+                      <Plus size={18} /> Ajouter
+                    </button>
+                  </div>
 
-                      {ligneForm.id_produit && (
-                        <div className="ca-addbar-row">
-                          <div className="ca-addfield ca-addfield--unite">
-                            <span className="ca-addlabel">Unité</span>
-                          <div className="ca-chips">
-                            {loadingUnites && <Loader size={15} className="ca-spin" />}
-                            {unitesVente.map((u, idx) => (
-                              <button
-                                key={u.id_unite_vente ?? `base-${idx}`}
-                                type="button"
-                                className={`ca-chip ${selectedUnite?.id_unite_vente === u.id_unite_vente ? "is-on" : ""}`}
-                                onClick={() => handleUniteChange(u)}
-                                disabled={saving}
-                                title={u.est_unite_base ? "Unité de base" : `× ${u.quantite_base}`}
-                              >
-                                {u.nom}
-                                {u.quantite_base > 1 && <small>×{u.quantite_base}</small>}
-                              </button>
-                            ))}
-                          </div>
-                          </div>
-                          <label className="ca-addfield">
-                            <span className="ca-addlabel">Quantité</span>
-                          <input
-                            ref={qteRef}
-                            type="text"
-                            inputMode="numeric"
-                            name="quantite"
-                            className="ca-input ca-input--qty"
-                            placeholder="Qté"
-                            value={ligneForm.quantite}
-                            onChange={handleLigneChange}
-                            onKeyDown={(e) => e.key === "Enter" && addLigne()}
-                            disabled={saving || editingLigneIndex !== null}
-                            aria-label="Quantité"
-                          />
-                          </label>
-                          <label className="ca-addfield">
-                            <span className="ca-addlabel">Prix unitaire</span>
-                          <input
-                            type="text"
-                            inputMode="decimal"
-                            name="prix_achat"
-                            className="ca-input ca-input--price"
-                            placeholder="Prix unitaire"
-                            value={ligneForm.prix_achat}
-                            onChange={handleLigneChange}
-                            onKeyDown={(e) => e.key === "Enter" && addLigne()}
-                            disabled={saving || editingLigneIndex !== null}
-                            aria-label="Prix d'achat unitaire"
-                          />
-                          </label>
-                          <button
-                            type="button"
-                            className="ca-addbtn"
-                            onClick={addLigne}
-                            disabled={saving || editingLigneIndex !== null || previewQte <= 0}
-                            title="Ajouter à la commande"
-                            aria-label="Ajouter à la commande"
-                          >
-                            <Plus size={18} /> Ajouter
-                          </button>
-                        </div>
-                      )}
+                  {ligneForm.id_produit && selectedUnite && previewQte > 0 && (
+                    <div className="ca-preview">
+                      <span>
+                        <strong>{previewQte}</strong> {selectedUnite.nom}
+                        {selectedUnite.quantite_base > 1 && <> soit <strong>{previewBase}</strong> pièces</>}
+                      </span>
+                      {previewTotal > 0 && <strong>{formatMontant(previewTotal)}</strong>}
                     </div>
+                  )}
 
-                    {ligneForm.id_produit && selectedUnite && previewQte > 0 && (
-                      <div className="ca-preview">
-                        <span>
-                          <strong>{previewQte}</strong> {selectedUnite.nom}
-                          {selectedUnite.quantite_base > 1 && <> soit <strong>{previewBase}</strong> unités de base</>}
-                        </span>
-                        {previewTotal > 0 && <strong>{formatMontant(previewTotal)}</strong>}
-                      </div>
-                    )}
-
-                    {formData.lignes.length === 0 ? (
-                      <div className="ca-lines-empty">
-                        <Package size={22} />
-                        <p>Aucun produit dans cette commande</p>
-                        <small>Recherchez une pièce ci-dessus, indiquez la quantité puis appuyez sur Entrée.</small>
-                      </div>
-                    ) : (
-                      <div className="ca-lines">
-                        <div className="ca-line ca-line--head">
-                          <span>Produit</span><span>Unité</span><span className="ca-num">Qté</span>
-                          <span className="ca-num">Prix unit.</span><span className="ca-num">Total</span><span />
-                        </div>
+                  {formData.lignes.length === 0 ? (
+                    <div className="ca-lines-empty">
+                      <Package size={22} />
+                      <p>Aucun produit pour l'instant</p>
+                      <small>Cherchez un produit, choisissez l'unité, tapez la quantité puis appuyez sur Entrée.</small>
+                    </div>
+                  ) : (
+                    <table className="ca-tab">
+                      <thead>
+                        <tr>
+                          <th className="ca-tab-n">N°</th>
+                          <th>Produit</th>
+                          <th>Unité</th>
+                          <th className="ca-num">Qté</th>
+                          <th className="ca-num">Prix d'achat</th>
+                          <th className="ca-num">Total</th>
+                          <th aria-label="Retirer" />
+                        </tr>
+                      </thead>
+                      <tbody>
                         {formData.lignes.map((l, index) => {
-                          const editing = editingLigneIndex === index;
                           const q = num(l.quantite);
-                          const p = num(l.prix_achat);
-                          const hasPrix = l.prix_achat !== null && l.prix_achat !== undefined && l.prix_achat !== "" && p > 0;
+                          const p = parsePrix(l.prix_achat);
                           return (
-                            <div key={`${l.id_produit}-${l.id_unite_vente}-${index}`} className={`ca-line ${editing ? "is-editing" : ""}`}>
-                              <div className="ca-line-name">
+                            <tr key={`${l.id_produit}-${l.id_unite_vente}-${index}`}>
+                              <td className="ca-tab-n">{index + 1}</td>
+                              <td className="ca-tab-nom">
                                 <strong>{l.produit_nom}</strong>
                                 {l.modele_nom && <small>{l.modele_nom}</small>}
-                              </div>
-                              <span className="ca-unit">{l.nom_unite_vente}{l.quantite_base > 1 && <small>×{l.quantite_base}</small>}</span>
-                              {editing ? (
+                              </td>
+                              <td>{l.nom_unite_vente}{l.quantite_base > 1 && <small className="ca-tab-pcs"> ×{l.quantite_base}</small>}</td>
+                              <td className="ca-num">
                                 <input className="ca-line-input" value={l.quantite} inputMode="numeric"
-                                  onChange={(e) => updateLigne(index, "quantite", e.target.value.replace(/[^0-9]/g, ""))}
-                                  onKeyDown={(e) => e.key === "Enter" && saveLigneEdit(index)} aria-label="Quantité" />
-                              ) : (
-                                <span className="ca-num ca-strong">{q}</span>
-                              )}
-                              {editing ? (
-                                <input className="ca-line-input" value={l.prix_achat ?? ""} inputMode="decimal" placeholder="—"
-                                  onChange={(e) => updateLigne(index, "prix_achat", e.target.value.replace(/[^0-9,.]/g, ""))}
-                                  onKeyDown={(e) => e.key === "Enter" && saveLigneEdit(index)} aria-label="Prix unitaire" />
-                              ) : (
-                                <span className={`ca-num ${hasPrix ? "" : "ca-undef"}`}>{hasPrix ? formatMontant(p) : "À définir"}</span>
-                              )}
-                              <span className="ca-num ca-strong">{hasPrix ? formatMontant(q * p) : "—"}</span>
-                              <div className="ca-line-act">
-                                {editing ? (
-                                  <>
-                                    <button className="ca-ibtn ca-ibtn--ok" onClick={() => saveLigneEdit(index)} title="Valider" aria-label="Valider"><Check size={15} /></button>
-                                    <button className="ca-ibtn ca-ibtn--no" onClick={cancelEditLigne} title="Annuler" aria-label="Annuler"><X size={15} /></button>
-                                  </>
-                                ) : (
-                                  <>
-                                    <button className="ca-ibtn" onClick={() => startEditLigne(index)} disabled={saving || editingLigneIndex !== null} title="Modifier" aria-label="Modifier"><Edit size={15} /></button>
-                                    <button className="ca-ibtn ca-ibtn--no" onClick={() => removeLigne(index)} disabled={saving || editingLigneIndex !== null} title="Retirer" aria-label="Retirer"><Trash2 size={15} /></button>
-                                  </>
-                                )}
-                              </div>
-                            </div>
+                                  onChange={(e) => updateLigne(index, "quantite", e.target.value)} disabled={saving} aria-label="Quantité" />
+                              </td>
+                              <td className="ca-num">
+                                <input className="ca-line-input ca-line-input--prix" value={l.prix_achat ?? ""} inputMode="decimal" placeholder="À définir"
+                                  onChange={(e) => updateLigne(index, "prix_achat", e.target.value)} disabled={saving} aria-label="Prix d'achat" />
+                              </td>
+                              <td className="ca-num ca-strong">{p > 0 ? formatMontant(q * p) : "—"}</td>
+                              <td className="ca-tab-act">
+                                <button className="ca-ibtn ca-ibtn--no" onClick={() => removeLigne(index)} disabled={saving} title="Retirer" aria-label="Retirer"><Trash2 size={15} /></button>
+                              </td>
+                            </tr>
                           );
                         })}
-                      </div>
-                    )}
-                  </div>
+                      </tbody>
+                    </table>
+                  )}
                 </section>
               </div>
-
-              {/* Ticket récapitulatif */}
-              <aside className="ca-sheet-side">
-                <div className="ca-receipt">
-                  <h3>Bon de commande</h3>
-                  <div className="ca-rc-meta">
-                    <div><span>Fournisseur</span><strong>{selectedFournisseur?.nom || "—"}</strong></div>
-                    <div><span>Date</span><strong>{formatDate(formData.date_commande)}</strong></div>
-                  </div>
-                  <div className="ca-rc-sep" />
-                  {formData.lignes.length === 0 ? (
-                    <p className="ca-rc-empty">Les produits ajoutés apparaîtront ici.</p>
-                  ) : (
-                    <ul className="ca-rc-list">
-                      {formData.lignes.map((l, i) => {
-                        const hasPrix = num(l.prix_achat) > 0;
-                        return (
-                          <li key={i}>
-                            <div className="ca-rc-line">
-                              <span className="ca-rc-name">{l.produit_nom}</span>
-                              <i className="ca-rc-dots" />
-                              <span className="ca-rc-val">{hasPrix ? formatMontant(num(l.quantite) * num(l.prix_achat)) : "—"}</span>
-                            </div>
-                            <small>{num(l.quantite)} {l.nom_unite_vente}{hasPrix ? ` × ${formatMontant(l.prix_achat)}` : ""}</small>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                  <div className="ca-rc-sep" />
-                  <div className="ca-rc-count"><span>Lignes</span><strong>{formData.lignes.length}</strong></div>
-                  <div className="ca-rc-total">
-                    <span>Total</span>
-                    <strong>{totalCommande > 0 ? formatMontant(totalCommande) : "À définir"}</strong>
-                  </div>
-                  {totalCommande === 0 && formData.lignes.length > 0 && (
-                    <p className="ca-rc-note">Les prix pourront être renseignés à la réception.</p>
-                  )}
-                </div>
-              </aside>
             </div>
 
             <footer className="ca-sheet-foot">
+              <div className="ca-foot-total">
+                <span>{formData.lignes.length} produit{formData.lignes.length > 1 ? "s" : ""}</span>
+                <strong>{totalCommande > 0 ? formatMontant(totalCommande) : "Prix à définir"}</strong>
+              </div>
               <button className="ca-btn ca-btn--ghost" onClick={closeForm} disabled={saving}>Annuler</button>
               <button
                 className="ca-btn ca-btn--signal"
                 onClick={handleSave}
-                disabled={saving || !formData.id_fournisseur || formData.lignes.length === 0 || editingLigneIndex !== null}
+                disabled={saving || !formData.id_fournisseur || formData.lignes.length === 0}
+                title={!formData.id_fournisseur ? "Choisissez d'abord un fournisseur" : undefined}
               >
-                {saving ? (<><Loader size={16} className="ca-spin" /> Enregistrement…</>) : (<><Check size={17} /> {editingCommande ? "Mettre à jour" : "Créer la commande"}</>)}
+                {saving ? (<><Loader size={16} className="ca-spin" /> Enregistrement…</>) : (<><Check size={17} /> {editingCommande ? "Enregistrer" : "Créer la commande"}</>)}
               </button>
             </footer>
           </div>

@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import { Download, Printer, X, MessageCircle, Send } from 'lucide-react';
 import BonCommandePDFService from '../../services/bonCommandePDFService';
+import ApercuImpression from '../Impression/ApercuImpression';
 import './BonCommandePDFActions.css';
 
 const BonCommandePDFActions = ({ commandeData, loading = false, onClose }) => {
@@ -11,6 +12,7 @@ const BonCommandePDFActions = ({ commandeData, loading = false, onClose }) => {
     const [whatsappPhone, setWhatsappPhone] = useState('');
     const [whatsappMessage, setWhatsappMessage] = useState('');
     const [sendingWhatsApp, setSendingWhatsApp] = useState(false);
+    const [apercu, setApercu] = useState(false);
 
     // Le PDF est prêt seulement si :
     //   - les détails sont chargés (loading === false)
@@ -46,15 +48,8 @@ const BonCommandePDFActions = ({ commandeData, loading = false, onClose }) => {
             alert('Veuillez patienter, les détails de la commande sont en cours de chargement.');
             return;
         }
-        setBusy(true);
-        try {
-            await BonCommandePDFService.print(commandeData);
-        } catch (error) {
-            console.error('❌ Print error:', error);
-            alert('Erreur lors de l\'impression');
-        } finally {
-            setBusy(false);
-        }
+        // Même fenêtre d'impression que les factures (choix de l'imprimante, aperçu, cachet)
+        setApercu(true);
     };
 
     // ============================================================
@@ -171,6 +166,17 @@ const BonCommandePDFActions = ({ commandeData, loading = false, onClose }) => {
                 </div>
             )}
 
+            {apercu && (
+                <ApercuImpression
+                    titre="Bon de commande"
+                    sousTitre={commandeData?.numero_commande}
+                    typeDocument="bon_commande"
+                    getBlob={() => BonCommandePDFService.getBlob(commandeData)}
+                    fileName={BonCommandePDFService.fileNameFor(commandeData)}
+                    onClose={() => setApercu(false)}
+                />
+            )}
+
             {/* ============================================================ */}
             {/* MODAL WHATSAPP                                                */}
             {/* ============================================================ */}
@@ -273,4 +279,4 @@ const BonCommandePDFActions = ({ commandeData, loading = false, onClose }) => {
     );
 };
 
-export default BonCommandePDFActions;
+export default BonCommandePDFActions;

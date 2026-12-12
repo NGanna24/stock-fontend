@@ -452,7 +452,11 @@ const FactureClassique = ({ data }) => {
         paiements = [],
         numero_commande,
         magasin,
+        document: infosDocument,
     } = data || {};
+    // Le même modèle sert au bon de commande fournisseur
+    const bon = infosDocument?.type === 'bon_commande';
+    const infosBon = bon && Array.isArray(infosDocument.infos) ? infosDocument.infos.filter((x) => x && x[1]) : null;
 
     // ============================================================
     // RECALCUL DES TOTAUX
@@ -552,7 +556,7 @@ const FactureClassique = ({ data }) => {
                     </View>
 
                     <View style={styles.headerRight}>
-                        <Text style={styles.invoiceTitle}>FACTURE</Text>
+                        <Text style={[styles.invoiceTitle, bon ? { fontSize: 22 } : {}]}>{bon ? 'BON DE COMMANDE' : 'FACTURE'}</Text>
                     </View>
                 </View>
 
@@ -561,7 +565,7 @@ const FactureClassique = ({ data }) => {
                 {/* ============================================================ */}
                 <View style={styles.infoBlock} wrap={false}>
                     <View style={styles.infoClient}>
-                        <Text style={styles.infoTitle}>FACTURÉ À</Text>
+                        <Text style={styles.infoTitle}>{bon ? 'COMMANDÉ À' : 'FACTURÉ À'}</Text>
                         <Text style={styles.clientName}>{nomclient || '-'}</Text>
                         {adresse && (
                             <Text style={styles.clientSub}>{adresse}</Text>
@@ -576,6 +580,20 @@ const FactureClassique = ({ data }) => {
                         )}
                     </View>
 
+                    {infosBon ? (
+                    <View style={styles.infoMeta}>
+                        <View style={styles.infoMetaLine}>
+                            <Text style={styles.infoMetaLabel}>N° Commande :</Text>
+                            <Text style={styles.infoMetaValue}>{numero_facture}</Text>
+                        </View>
+                        {infosBon.map(([lib, val]) => (
+                            <View key={lib} style={styles.infoMetaLine}>
+                                <Text style={styles.infoMetaLabel}>{lib} :</Text>
+                                <Text style={styles.infoMetaValue}>{val}</Text>
+                            </View>
+                        ))}
+                    </View>
+                    ) : (
                     <View style={styles.infoMeta}>
                         <View style={styles.infoMetaLine}>
                             <Text style={styles.infoMetaLabel}>N° Facture :</Text>
@@ -610,6 +628,7 @@ const FactureClassique = ({ data }) => {
                             </View>
                         )}
                     </View>
+                    )}
                 </View>
 
                 {/* ============================================================ */}
@@ -677,6 +696,26 @@ const FactureClassique = ({ data }) => {
                 {/* TOTAUX                                                       */}
                 {/* ============================================================ */}
                 {/* ✅ FIX : minPresenceAhead pour ne pas isoler en bas de page */}
+                {bon ? (
+                <View style={styles.totalsWrapper} wrap={false} minPresenceAhead={100}>
+                    <View style={styles.totalsLeft}>
+                        <Text style={styles.totalDueLabel}>Total de la commande</Text>
+                        <Text style={styles.totalDueValue}>
+                            {montantTotalNum > 0 ? formatMontant(montantTotalNum) : 'À définir à la réception'}
+                        </Text>
+                    </View>
+                    <View style={styles.totalsRight}>
+                        <View style={styles.totalLine}>
+                            <Text style={styles.totalLabel}>Articles</Text>
+                            <Text style={styles.totalValue}>{lignes.length}</Text>
+                        </View>
+                        <View style={styles.totalLineLast}>
+                            <Text style={styles.totalLabelLast}>TOTAL</Text>
+                            <Text style={styles.totalValueLast}>{formatMontant(montantTotalNum)}</Text>
+                        </View>
+                    </View>
+                </View>
+                ) : (
                 <View style={styles.totalsWrapper} wrap={false} minPresenceAhead={100}>
                     <View style={styles.totalsLeft}>
                         <Text style={styles.totalDueLabel}>Total à payer</Text>
@@ -717,6 +756,7 @@ const FactureClassique = ({ data }) => {
                         </View>
                     </View>
                 </View>
+                )}
 
                 {/* ============================================================ */}
                 {/* CONDITIONS + SIGNATURE                                       */}
@@ -730,12 +770,14 @@ const FactureClassique = ({ data }) => {
                     <View style={styles.termsBlock}>
                         <Text style={styles.termsTitle}>Conditions & Informations</Text>
                         <Text style={styles.termsText}>
-                            {notes || 'Merci pour votre confiance. Tout retard de paiement peut entraîner des pénalités conformément à nos conditions générales de vente.'}
+                            {notes || (bon
+                                ? 'Merci de nous livrer les articles ci-dessus aux quantités indiquées et de joindre ce bon à la livraison.'
+                                : 'Merci pour votre confiance. Tout retard de paiement peut entraîner des pénalités conformément à nos conditions générales de vente.')}
                         </Text>
                     </View>
 
                     <View style={styles.signatureBlock}>
-                        <CachetSignature type="facture" paiement={etatPaiement(montantTotalNum, montantPayeCalcule)} />
+                        <CachetSignature type={bon ? 'bon_commande' : 'facture'} paiement={etatPaiement(montantTotalNum, montantPayeCalcule)} />
                         <View style={styles.signatureLine} />
                         <Text style={styles.signatureName}>{getNomMagasin()}</Text>
                         <Text style={styles.signatureRole}>Signature autorisée</Text>

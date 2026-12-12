@@ -1,9 +1,71 @@
 // services/bonCommandePDFService.js
 import React from 'react';
 import { pdf } from '@react-pdf/renderer';
-import BonCommandePDF from '../components/commande/BonCommandePDF';
+import FacturePDF from '../components/Facture/FacturePDF';
+
+const STATUTS_BC = {
+    en_attente: 'En attente',
+    envoyee: 'Envoyée',
+    partiellement_recue: 'Reçue en partie',
+    recue: 'Reçue',
+    annulee: 'Annulée',
+};
+const dateFR = (v) => {
+    if (!v) return '';
+    const d = new Date(v);
+    return Number.isNaN(d.getTime()) ? String(v) : d.toLocaleDateString('fr-FR');
+};
 
 class BonCommandePDFService {
+
+    // ============================================================
+    // Commande -> données du modèle de facture choisi dans Paramètres > Documents
+    // (même mise en page et mêmes couleurs que les factures)
+    // ============================================================
+    static versModele(c) {
+        const lignes = (c.lignes || []).map((l) => {
+            const prix = l.prix_achat !== null && l.prix_achat !== undefined && l.prix_achat !== '' ? l.prix_achat : 0;
+            return {
+                ...l,
+                produit_nom: [l.produit_nom || 'Produit', l.modele_nom].filter(Boolean).join(' '),
+                modele_nom: undefined,
+                prix_vente: prix,
+            };
+        });
+        const total = parseFloat(c.montant_total || 0)
+            || lignes.reduce((s, l) => s + parseFloat(l.quantite || 0) * parseFloat(l.prix_vente || 0) * (1 - parseFloat(l.remise || 0) / 100), 0);
+        return {
+            numero_facture: c.numero_commande,
+            date_facture: c.date_commande,
+            montant_total: total,
+            paiements: [],
+            notes: c.notes,
+            nomclient: c.fournisseur_nom || '-',
+            telephone: c.fournisseur_telephone,
+            email: c.fournisseur_email,
+            adresse: [c.fournisseur_ville, c.fournisseur_pays].filter(Boolean).join(', '),
+            magasin: c.magasin,
+            lignes,
+            document: {
+                type: 'bon_commande',
+                infos: [
+                    ['Date', dateFR(c.date_commande)],
+                    ['Livraison prévue', dateFR(c.date_livraison_prevue)],
+                    ['Statut', STATUTS_BC[c.statut] || c.statut || 'En attente'],
+                    ['Livrer à', c.destination === 'entrepot' ? (c.entrepot_nom || 'Entrepôt') : (c.magasin?.nom_commercial || '')],
+                    ['Commandé par', c.utilisateur_nom],
+                ],
+            },
+        };
+    }
+
+    static async getBlob(commandeData) {
+        return this._generateBlob(commandeData);
+    }
+
+    static fileNameFor(commandeData) {
+        return `BonCommande_${commandeData?.numero_commande || ''}.pdf`;
+    }
 
     // ============================================================
     // GÉNÉRATION DU BLOB (méthode privée)
@@ -12,7 +74,7 @@ class BonCommandePDFService {
         if (!commandeData) {
             throw new Error('Aucune donnée de commande fournie');
         }
-        const doc = React.createElement(BonCommandePDF, { data: commandeData });
+        const doc = React.createElement(FacturePDF, { data: this.versModele(commandeData) });
         return await pdf(doc).toBlob();
     }
 
@@ -173,4 +235,4 @@ class BonCommandePDFService {
     }
 }
 
-export default BonCommandePDFService;
+export default BonCommandePDFService;

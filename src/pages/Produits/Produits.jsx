@@ -1,4 +1,5 @@
 // pages/Produits/Produits.jsx
+import { correspondRecherche } from "../../utils/recherche";
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -49,8 +50,6 @@ const versPrix = (v) => Math.round(parseFloat(v) || 0);
 // par les inventaires, sorties, retours ou modifications de stock)
 const avecStatut = (p) => ({ ...p, statut: num(p.quantite_stock) <= 0 ? "rupture" : "disponible" });
 
-// Recherche sans accents ni majuscules : « piston cd110 » trouve « Piston » du modèle « CD110 »
-const sansAccent = (v) => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 /** Le produit correspond-il aux filtres (hors état du stock) et à la recherche ? */
 function correspond(p, f, recherche) {
@@ -64,15 +63,11 @@ function correspond(p, f, recherche) {
   const prix = num(p.prix_vente);
   if (f.prixMin !== "" && prix < Number(f.prixMin)) return false;
   if (f.prixMax !== "" && prix > Number(f.prixMax)) return false;
-  const mots = sansAccent(recherche).split(/\s+/).filter(Boolean);
-  if (mots.length) {
-    const texte = sansAccent([
-      p.nom, p.description, p.fournisseur_nom, p.modele_nom, p.marque_nom, p.categorie_nom,
-      p.reference, p.code_barre, p.emplacement,
-    ].filter(Boolean).join(" "));
-    if (!mots.every((m) => texte.includes(m))) return false;
-  }
-  return true;
+  // Recherche tolérante : modèle sans tiret (« gn125 » trouve « GN-125 »), pluriel, accents
+  return correspondRecherche([
+    p.nom, p.description, p.fournisseur_nom, p.modele_nom, p.marque_nom, p.categorie_nom,
+    p.reference, p.code_barre, p.emplacement,
+  ], recherche);
 }
 
 const formatPrice = (value) =>

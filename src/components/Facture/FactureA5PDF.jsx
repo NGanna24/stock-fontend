@@ -101,7 +101,7 @@ export default function FactureA5PDF({ data, taille = 'A5' }) {
   const client = f.d.nomclient || '';
 
   return (
-    <Document title={`Facture ${f.d.numero_facture || ''}`}>
+    <Document title={`${f.doc.bon ? 'Bon de commande' : 'Facture'} ${f.d.numero_facture || ''}`}>
       <Page size={format} style={s.page} wrap>
         {/* En-tête : magasin à gauche, facture et client à droite */}
         <View style={s.tete}>
@@ -117,13 +117,13 @@ export default function FactureA5PDF({ data, taille = 'A5' }) {
           </View>
 
           <View style={s.droite}>
-            <View style={s.titre}>
-              <Text style={s.titreTxt}>FACTURE</Text>
+            <View style={[s.titre, f.doc.bon ? { flexDirection: 'column', alignItems: 'flex-end' } : {}]}>
+              <Text style={[s.titreTxt, f.doc.bon ? { marginRight: 0, marginBottom: 2 } : {}]}>{f.doc.titre}</Text>
               <Text style={s.numero}>N° {f.d.numero_facture || ''}</Text>
             </View>
             <Text style={s.date}>Date : {f.date}</Text>
             <View style={s.champ}>
-              <Text style={s.champLib}>Client :</Text>
+              <Text style={s.champLib}>{f.doc.tiersLib} :</Text>
               <Text style={s.champVal}>{client}</Text>
             </View>
             <View style={s.champ}>
@@ -178,15 +178,15 @@ export default function FactureA5PDF({ data, taille = 'A5' }) {
             <Text style={s.reglement}>Déjà payé : {nombre(f.paye)} F · Reste à payer : {nombre(f.reste)} F</Text>
           ) : null}
           <View style={s.lettres}>
-            <Text style={s.lettresLib}>Arrêtée la présente facture à la somme de :</Text>
+            <Text style={s.lettresLib}>{f.doc.bon ? 'Arrêté le présent bon de commande à la somme de :' : 'Arrêtée la présente facture à la somme de :'}</Text>
             <Text style={s.lettresVal}>{montantEnLettres(f.total)}</Text>
           </View>
           <View style={s.signature}>
-            <CachetSignature type="facture" paiement={f.paiement} petit />
+            <CachetSignature type={f.doc.type} paiement={f.paiement} petit />
           </View>
         </View>
 
-        <Text style={s.mention} fixed>Facturation de la TVA non autorisée</Text>
+        {f.doc.bon ? null : <Text style={s.mention} fixed>Facturation de la TVA non autorisée</Text>}
         <Text
           style={s.pageNum}
           fixed
