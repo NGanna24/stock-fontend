@@ -401,17 +401,61 @@ class ProduitService {
     /**
      * Supprimer un produit (Manager/Admin)
      */
-    static async deleteProduit(token, id) {
+    static async deleteProduit(token, id, password) {
         try {
+            // Le produit va à la corbeille ; le mot de passe du patron est demandé
             const response = await axios.delete(API_URL.PRODUIT.DELETE(id), {
                 headers: {
                     'Authorization': `Bearer ${token}`,
                     'Content-Type': 'application/json'
-                }
+                },
+                data: { password }
             });
             return response.data;
         } catch (error) {
             console.error('❌ DeleteProduit error:', error);
+            throw this.handleError(error);
+        }
+    }
+
+    /**
+     * Corbeille : mettre plusieurs produits (ou tout le catalogue) à la corbeille,
+     * avec le mot de passe du patron. { ids: [..] } ou { tous: true }
+     */
+    static async mettreALaCorbeille(token, { ids = [], tous = false, password }) {
+        try {
+            const response = await axios.post(`${API_URL.PRODUIT.GET_ALL}/corbeille`, { ids, tous, password }, {
+                headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }
+            });
+            return response.data;
+        } catch (error) {
+            console.error('❌ MettreALaCorbeille error:', error);
+            throw this.handleError(error);
+        }
+    }
+
+    /** Corbeille : liste des produits cachés */
+    static async getCorbeille(token) {
+        try {
+            const response = await axios.get(`${API_URL.PRODUIT.GET_ALL}/corbeille`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            return response.data;
+        } catch (error) {
+            console.error('❌ GetCorbeille error:', error);
+            throw this.handleError(error);
+        }
+    }
+
+    /** Corbeille : remettre des produits dans le catalogue. { ids: [..] } ou { tous: true } */
+    static async restaurerCorbeille(token, { ids = [], tous = false }) {
+        try {
+            const response = await axios.post(`${API_URL.PRODUIT.GET_ALL}/corbeille/restaurer`, { ids, tous }, {
+                headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }
+            });
+            return response.data;
+        } catch (error) {
+            console.error('❌ RestaurerCorbeille error:', error);
             throw this.handleError(error);
         }
     }

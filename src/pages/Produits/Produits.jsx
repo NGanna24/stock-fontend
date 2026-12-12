@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import {
   Plus, Search, Edit, Trash2, ChevronLeft, ChevronRight, Download, X, Grid, List,
   RefreshCw, Package, Save, AlertCircle, CheckCircle, Box, Tag, Filter, Building,
-  Eye, MoreVertical, Layers, AlertTriangle, Info, Check, MapPin, Banknote, FileSpreadsheet,
+  Eye, MoreVertical, Layers, AlertTriangle, Info, Check, MapPin, Banknote, FileSpreadsheet, RotateCcw, Lock,
 } from "lucide-react"; 
 import ProduitService from "../../services/produitService";
 import UniteVenteService from "../../services/uniteVenteService";
@@ -20,7 +20,6 @@ import { useUser } from "../../context/AuthContext";
 import SelectSearch from "../../components/SelectSearch/SelectSearch";
 import StockSelector from "../../components/StockSelector/StockSelector";
 import StockInputWithSelector from "../../components/StockSelector/StockInputWithSelector";
-import ConfirmModal from "../../components/ConfirmModal/ConfirmModal";
 import ChoixEmplacement from "../../components/Emplacement/ChoixEmplacement";
 import ImportProduits from "./ImportProduits";
 import "./Produits.css";
@@ -158,6 +157,137 @@ const ActionsMenu = ({ menu, produit, canManage, onView, onEdit, onDelete, onClo
 /* ============================================================
    PAGE
    ============================================================ */
+/* ============================================================
+   CORBEILLE : mot de passe du patron avant de mettre des produits à la corbeille
+   ============================================================ */
+const ModalCorbeille = ({ cible, onClose, onDone, token }) => {
+  const [password, setPassword] = useState("");
+  const [erreur, setErreur] = useState("");
+  const [enCours, setEnCours] = useState(false);
+  const champ = useRef(null);
+  useEffect(() => { champ.current?.focus(); }, []);
+  const valider = async (e) => {
+    e.preventDefault();
+    if (!password) { setErreur("Saisissez le mot de passe du patron."); return; }
+    setEnCours(true); setErreur("");
+    try {
+      const r = cible.ids.length === 1 && !cible.tous
+        ? await ProduitService.deleteProduit(token, cible.ids[0], password)
+        : await ProduitService.mettreALaCorbeille(token, { ids: cible.ids, tous: cible.tous, password });
+      if (r.success) onDone(r);
+      else setErreur(r.message || "Impossible de mettre à la corbeille.");
+    } catch (err) {
+      setErreur(err.message || "Impossible de mettre à la corbeille.");
+      setPassword("");
+      champ.current?.focus();
+    } finally {
+      setEnCours(false);
+    }
+  };
+  return (
+    <div className="pr-overlay" role="dialog" aria-modal="true" aria-label="Mettre à la corbeille" onClick={() => !enCours && onClose()}>
+      <form className="pr-cb-modal" onClick={(e) => e.stopPropagation()} onSubmit={valider}>
+        <div className="pr-cb-head">
+          <span className="pr-cb-ico"><Trash2 size={20} /></span>
+          <div>
+            <h3>Mettre à la corbeille ?</h3>
+            <p>{cible.libelle}</p>
+          </div>
+        </div>
+        <p className="pr-cb-info">
+          Rien n'est effacé : les produits sont cachés du catalogue et de la vente, leurs ventes et
+          leurs mouvements restent. Vous pourrez les remettre depuis la corbeille.
+        </p>
+        <label className="pr-cb-label" htmlFor="pr-cb-mdp"><Lock size={14} /> Mot de passe du patron</label>
+        <input
+          id="pr-cb-mdp" ref={champ} type="password" className="pr-input pr-cb-input" autoComplete="current-password"
+          value={password} onChange={(e) => { setPassword(e.target.value); setErreur(""); }} disabled={enCours}
+        />
+        {erreur && <p className="pr-cb-err" role="alert"><AlertCircle size={15} /> {erreur}</p>}
+        <div className="pr-cb-actions">
+          <button type="button" className="pr-btn pr-btn--ghost" onClick={onClose} disabled={enCours}>Annuler</button>
+          <button type="submit" className="pr-btn pr-btn--signal" disabled={enCours}>
+            <Trash2 size={16} /> {enCours ? "En cours…" : "Mettre à la corbeille"}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+};
+
+/* Corbeille : produits cachés, à remettre dans le catalogue */
+const PanneauCorbeille = ({ token, onClose, onRestaure }) => {
+  const [liste, setListe] = useState(null);
+  const [erreur, setErreur] = useState("");
+  const [enCours, setEnCours] = useState(false);
+  const charger = useCallback(async () => {
+    try {
+      const r = await ProduitService.getCorbeille(token);
+      setListe(r.data || []);
+    } catch (err) {
+      setErreur(err.message || "Corbeille indisponible");
+      setListe([]);
+    }
+  }, [token]);
+  useEffect(() => { charger(); }, [charger]);
+  const remettre = async (payload) => {
+    setEnCours(true); setErreur("");
+    try {
+      const r = await ProduitService.restaurerCorbeille(token, payload);
+      await charger();
+      onRestaure(r);
+    } catch (err) {
+      setErreur(err.message || "Impossible de remettre ces produits");
+    } finally {
+      setEnCours(false);
+    }
+  };
+  const dateFR = (d) => (d ? new Date(d).toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
+  return (
+    <div className="pr-overlay" role="dialog" aria-modal="true" aria-label="Corbeille" onClick={onClose}>
+      <div className="pr-cb-panel" onClick={(e) => e.stopPropagation()}>
+        <div className="pr-cb-head">
+          <span className="pr-cb-ico"><Trash2 size={20} /></span>
+          <div>
+            <h3>Corbeille</h3>
+            <p>{liste ? `${liste.length} produit${liste.length > 1 ? "s" : ""}` : "Chargement…"}</p>
+          </div>
+          <button className="pr-btn pr-btn--ghost pr-btn--icon pr-cb-close" onClick={onClose} aria-label="Fermer"><X size={18} /></button>
+        </div>
+        {erreur && <p className="pr-cb-err" role="alert"><AlertCircle size={15} /> {erreur}</p>}
+        {liste && liste.length === 0 && <p className="pr-cb-vide">La corbeille est vide.</p>}
+        {liste && liste.length > 0 && (
+          <>
+            <ol className="pr-cb-list">
+              {liste.map((p, i) => (
+                <li key={p.id_produit}>
+                  <span className="pr-cb-n">{i + 1}</span>
+                  <div className="pr-cb-nom">
+                    <strong>{p.nom}</strong>
+                    <small>
+                      {[p.modele_nom, p.marque_nom].filter(Boolean).join(" · ") || "—"}
+                      {" · "}stock {Number(p.quantite_stock || 0).toLocaleString("fr-FR")}
+                    </small>
+                    <small>Mis à la corbeille le {dateFR(p.supprime_le)}{p.supprime_par ? ` par ${p.supprime_par}` : ""}</small>
+                  </div>
+                  <button className="pr-btn pr-btn--ghost pr-btn--sm" onClick={() => remettre({ ids: [p.id_produit] })} disabled={enCours}>
+                    <RotateCcw size={14} /> Remettre
+                  </button>
+                </li>
+              ))}
+            </ol>
+            <div className="pr-cb-actions">
+              <button className="pr-btn pr-btn--signal" onClick={() => remettre({ tous: true })} disabled={enCours}>
+                <RotateCcw size={16} /> Tout remettre ({liste.length})
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+};
+
 const Produits = () => {
   const { user, isAuthenticated } = useUser();
   const token = localStorage.getItem("token");
@@ -211,7 +341,10 @@ const Produits = () => {
   const [opening, setOpening] = useState(false);
 
   const [produitToDelete, setProduitToDelete] = useState(null);
-  const [deleting, setDeleting] = useState(false);
+  // Corbeille : sélection de plusieurs produits, cible à confirmer (mot de passe), panneau de la corbeille
+  const [selection, setSelection] = useState(() => new Set());
+  const [cibleCorbeille, setCibleCorbeille] = useState(null);
+  const [showCorbeille, setShowCorbeille] = useState(false);
   const [produitToView, setProduitToView] = useState(null);
 
   const canManage = !!user && peutFaire(user.role, "produits.modifier");
@@ -688,22 +821,36 @@ const Produits = () => {
     resetModal();
   };
 
-  const handleDelete = async () => {
+  // Supprimer un produit (menu ⋮) = le mettre à la corbeille, avec le mot de passe du patron
+  useEffect(() => {
     if (!produitToDelete) return;
-    setDeleting(true);
-    try {
-      const response = await ProduitService.deleteProduit(token, produitToDelete.id_produit);
-      if (response.success) {
-        showToast("success", "Produit supprimé");
-        await reload();
-      } else showToast("error", response.message || "Erreur de suppression");
-    } catch (err) {
-      console.error("❌ Delete error:", err);
-      showToast("error", err.message || "Erreur de suppression");
-    } finally {
-      setDeleting(false);
-      setProduitToDelete(null);
-    }
+    setCibleCorbeille({ ids: [produitToDelete.id_produit], tous: false, libelle: `« ${produitToDelete.nom} »` });
+    setProduitToDelete(null);
+  }, [produitToDelete]);
+
+  const basculerSelection = (id) => setSelection((s) => {
+    const n = new Set(s);
+    if (n.has(id)) n.delete(id); else n.add(id);
+    return n;
+  });
+
+  const corbeilleSelection = () => {
+    const ids = [...selection];
+    if (!ids.length) return;
+    const tous = allProduits.length > 0 && allProduits.every((p) => selection.has(p.id_produit));
+    setCibleCorbeille({
+      ids, tous,
+      libelle: tous
+        ? `Tout le catalogue : ${ids.length} produit${ids.length > 1 ? "s" : ""}`
+        : `${ids.length} produit${ids.length > 1 ? "s" : ""} sélectionné${ids.length > 1 ? "s" : ""}`,
+    });
+  };
+
+  const apresCorbeille = async (r) => {
+    setCibleCorbeille(null);
+    setSelection(new Set());
+    showToast("success", r.message || "Mis à la corbeille");
+    await reload();
   };
 
   const handleExport = async () => {
@@ -784,6 +931,7 @@ const renderTable = () => (
   <div className="pr-tablewrap">
     <table className="pr-table">
       <colgroup>
+        {canManage && <col style={{ width: "40px" }} />}
         <col style={{ width: "44px" }} />
         <col />
         <col />
@@ -796,6 +944,19 @@ const renderTable = () => (
       </colgroup>
       <thead>
         <tr>
+          {canManage && (
+            <th className="pr-th-check">
+              <input
+                type="checkbox" className="pr-check" aria-label="Tout sélectionner sur cette page"
+                checked={currentItems.length > 0 && currentItems.every((p) => selection.has(p.id_produit))}
+                onChange={(e) => setSelection((s) => {
+                  const n = new Set(s);
+                  currentItems.forEach((p) => (e.target.checked ? n.add(p.id_produit) : n.delete(p.id_produit)));
+                  return n;
+                })}
+              />
+            </th>
+          )}
           <th className="pr-th-index">#</th>
           <th>Produit</th>
           <th>Fournisseur</th>
@@ -814,6 +975,12 @@ const renderTable = () => (
             className={`pr-row pr-tone-${getTone(p)}`}
             onClick={() => setProduitToView(p)}
           >
+            {canManage && (
+              <td className="pr-td-check" onClick={(e) => e.stopPropagation()}>
+                <input type="checkbox" className="pr-check" aria-label={`Sélectionner ${p.nom}`}
+                  checked={selection.has(p.id_produit)} onChange={() => basculerSelection(p.id_produit)} />
+              </td>
+            )}
             {/* 🆕 Numéro de ligne */}
             <td className="pr-td-index">{firstIdx + index + 1}</td>
 
@@ -856,7 +1023,13 @@ const renderTable = () => (
   const renderGrid = () => (
     <div className="pr-grid">
       {currentItems.map((p) => (
-        <article key={p.id_produit} className={`pr-card pr-tone-${getTone(p)}`}>
+        <article key={p.id_produit} className={`pr-card pr-tone-${getTone(p)} ${selection.has(p.id_produit) ? "is-selected" : ""}`}>
+          {canManage && (
+            <label className="pr-card-check" onClick={(e) => e.stopPropagation()}>
+              <input type="checkbox" className="pr-check" aria-label={`Sélectionner ${p.nom}`}
+                checked={selection.has(p.id_produit)} onChange={() => basculerSelection(p.id_produit)} />
+            </label>
+          )}
           <div className="pr-card-top" onClick={() => setProduitToView(p)}>
             <div className="pr-card-head">
               <StockTag produit={p} />
@@ -933,6 +1106,7 @@ const renderTable = () => (
           </button>
           <button className="pr-btn pr-btn--ghost" onClick={handleExport}><Download size={17} /> Exporter</button>
           {canManage && <button className="pr-btn pr-btn--ghost" onClick={() => setShowImport(true)}><FileSpreadsheet size={17} /> Importer Excel</button>}
+          {canManage && <button className="pr-btn pr-btn--ghost" onClick={() => setShowCorbeille(true)}><Trash2 size={17} /> Corbeille</button>}
           {canManage && <button className="pr-btn pr-btn--signal" onClick={handleAdd}><Plus size={18} /> Nouveau produit</button>}
         </div>
       </header>
@@ -1067,6 +1241,19 @@ const renderTable = () => (
         </div>
       ) : (
         <div className={loading ? "pr-content is-loading" : "pr-content"}>
+          {canManage && selection.size > 0 && (
+            <div className="pr-selbar" role="region" aria-label="Produits sélectionnés">
+              <strong>{selection.size} sélectionné{selection.size > 1 ? "s" : ""}</strong>
+              {visible.some((p) => !selection.has(p.id_produit)) && (
+                <button className="pr-linkbtn" onClick={() => setSelection(new Set([...selection, ...visible.map((p) => p.id_produit)]))}>
+                  Sélectionner les {visible.length} affichés
+                </button>
+              )}
+              <span className="pr-selbar-sep" />
+              <button className="pr-btn pr-btn--ghost pr-btn--sm" onClick={() => setSelection(new Set())}>Annuler</button>
+              <button className="pr-btn pr-btn--signal pr-btn--sm" onClick={corbeilleSelection}><Trash2 size={15} /> Mettre à la corbeille</button>
+            </div>
+          )}
           <div className="pr-count">
             {visible.length} produit{visible.length > 1 ? "s" : ""}
             {hasFilters && <button className="pr-linkbtn" onClick={resetFilters}>Retirer les filtres</button>}
@@ -1479,17 +1666,16 @@ const renderTable = () => (
         />
       )}
 
-      <ConfirmModal
-        isOpen={!!produitToDelete}
-        onClose={() => !deleting && setProduitToDelete(null)}
-        onConfirm={handleDelete}
-        title="Supprimer ce produit ?"
-        message={`« ${produitToDelete?.nom || ""} » sera définitivement supprimé, avec toutes les données associées (stock, mouvements). Cette action est irréversible.`}
-        type="danger"
-        confirmLabel="Supprimer définitivement"
-        cancelLabel="Annuler"
-        loading={deleting}
-      />
+      {cibleCorbeille && (
+        <ModalCorbeille token={token} cible={cibleCorbeille} onClose={() => setCibleCorbeille(null)} onDone={apresCorbeille} />
+      )}
+      {showCorbeille && (
+        <PanneauCorbeille
+          token={token}
+          onClose={() => setShowCorbeille(false)}
+          onRestaure={(r) => { showToast("success", r.message || "Produits remis"); reload(); }}
+        />
+      )}
     </div>
   );
 };

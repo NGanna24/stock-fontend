@@ -1370,3 +1370,76 @@
 .pr-input[type="number"] {
   cursor: text;
 }.pr-hint-emp { margin: 8px 0 0; font-size: 12px; color: var(--ink-3); }
+
+/* ============================================================
+   CORBEILLE : sélection, mot de passe du patron, liste à remettre
+   ============================================================ */
+.pr-th-check, .pr-td-check { text-align: center; padding-left: 8px !important; padding-right: 0 !important; }
+.pr-check { width: 17px; height: 17px; accent-color: var(--signal); cursor: pointer; vertical-align: middle; }
+.pr-card { position: relative; }
+.pr-card.is-selected { border-color: var(--signal); box-shadow: 0 0 0 2px var(--signal-tint); }
+.pr-card-check {
+  position: absolute; top: 10px; left: 10px; z-index: 1;
+  display: inline-flex; padding: 3px; border-radius: var(--radius-sm);
+  background: var(--paper); cursor: pointer;
+}
+.pr-card-check + .pr-card-top { padding-left: 40px; }
+
+.pr-selbar {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  margin-bottom: 12px; padding: 10px 14px;
+  background: var(--signal-tint);
+  border: 1px solid var(--signal);
+  border-radius: var(--radius);
+  font-size: 14px; color: var(--ink);
+}
+.pr-selbar-sep { flex: 1; }
+
+.pr-cb-modal, .pr-cb-panel {
+  background: var(--paper);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+  width: 100%; max-width: 440px;
+  padding: 22px;
+  display: flex; flex-direction: column; gap: 12px;
+  max-height: calc(100vh - 40px);
+}
+.pr-cb-panel { max-width: 620px; }
+.pr-cb-head { display: flex; align-items: center; gap: 12px; }
+.pr-cb-head h3 { margin: 0; font-size: 18px; color: var(--ink); }
+.pr-cb-head p { margin: 2px 0 0; font-size: 13.5px; color: var(--steel); }
+.pr-cb-ico {
+  width: 40px; height: 40px; flex-shrink: 0;
+  border-radius: var(--radius);
+  background: var(--signal-tint); color: var(--signal);
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.pr-cb-close { margin-left: auto; }
+.pr-cb-info { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--ink-2); }
+.pr-cb-label { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--ink); }
+.pr-cb-input { width: 100%; height: 44px; font-size: 16px; }
+.pr-cb-err {
+  display: flex; align-items: center; gap: 6px; margin: 0;
+  font-size: 13.5px; color: var(--danger);
+}
+.pr-cb-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+.pr-cb-vide { margin: 8px 0; color: var(--steel); font-size: 14px; }
+.pr-cb-list {
+  list-style: none; margin: 0; padding: 0;
+  overflow-y: auto; min-height: 0;
+  border: 1px solid var(--line); border-radius: var(--radius);
+}
+.pr-cb-list li {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.pr-cb-list li:last-child { border-bottom: 0; }
+.pr-cb-n { min-width: 22px; color: var(--mute); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.pr-cb-nom { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pr-cb-nom strong { font-size: 14px; color: var(--ink); overflow-wrap: anywhere; }
+.pr-cb-nom small { font-size: 12.5px; color: var(--steel); }
+@media (max-width: 640px) {
+  .pr-cb-modal, .pr-cb-panel { padding: 18px 16px; }
+  .pr-cb-list li { flex-wrap: wrap; }
+}
