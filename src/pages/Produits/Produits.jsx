@@ -220,6 +220,10 @@ const PanneauCorbeille = ({ token, onClose, onRestaure }) => {
   const [liste, setListe] = useState(null);
   const [erreur, setErreur] = useState("");
   const [enCours, setEnCours] = useState(false);
+  // Vider : { ids } ou { tous }, puis mot de passe du patron
+  const [aVider, setAVider] = useState(null);
+  const [password, setPassword] = useState("");
+  const [info, setInfo] = useState("");
   const charger = useCallback(async () => {
     try {
       const r = await ProduitService.getCorbeille(token);
@@ -233,11 +237,28 @@ const PanneauCorbeille = ({ token, onClose, onRestaure }) => {
   const remettre = async (payload) => {
     setEnCours(true); setErreur("");
     try {
+      setInfo("");
       const r = await ProduitService.restaurerCorbeille(token, payload);
       await charger();
       onRestaure(r);
     } catch (err) {
       setErreur(err.message || "Impossible de remettre ces produits");
+    } finally {
+      setEnCours(false);
+    }
+  };
+  const vider = async (e) => {
+    e.preventDefault();
+    if (!password) { setErreur("Saisissez le mot de passe du patron."); return; }
+    setEnCours(true); setErreur("");
+    try {
+      const r = await ProduitService.viderCorbeille(token, { ...aVider.payload, password });
+      setAVider(null); setPassword("");
+      setInfo(r.message || "Corbeille vidée");
+      await charger();
+    } catch (err) {
+      setErreur(err.message || "Impossible de vider la corbeille");
+      setPassword("");
     } finally {
       setEnCours(false);
     }
@@ -254,6 +275,22 @@ const PanneauCorbeille = ({ token, onClose, onRestaure }) => {
           </div>
           <button className="pr-btn pr-btn--ghost pr-btn--icon pr-cb-close" onClick={onClose} aria-label="Fermer"><X size={18} /></button>
         </div>
+        {info && <p className="pr-cb-ok" role="status"><CheckCircle size={15} /> {info}</p>}
+        {aVider && (
+          <form className="pr-cb-vider" onSubmit={vider}>
+            <p className="pr-cb-info">
+              <strong>{aVider.libelle}</strong> : supprimé{aVider.pluriel ? "s" : ""} pour de bon, on ne pourra plus les remettre.
+              Un produit déjà vendu ou acheté est gardé en archive pour que les factures restent complètes, mais il ne revient plus.
+            </p>
+            <label className="pr-cb-label" htmlFor="pr-cb-mdp2"><Lock size={14} /> Mot de passe du patron</label>
+            <input id="pr-cb-mdp2" type="password" className="pr-input pr-cb-input" autoComplete="current-password" autoFocus
+              value={password} onChange={(e) => { setPassword(e.target.value); setErreur(""); }} disabled={enCours} />
+            <div className="pr-cb-actions">
+              <button type="button" className="pr-btn pr-btn--ghost" onClick={() => { setAVider(null); setPassword(""); setErreur(""); }} disabled={enCours}>Annuler</button>
+              <button type="submit" className="pr-btn pr-btn--signal" disabled={enCours}><Trash2 size={16} /> {enCours ? "En cours…" : "Supprimer pour de bon"}</button>
+            </div>
+          </form>
+        )}
         {erreur && <p className="pr-cb-err" role="alert"><AlertCircle size={15} /> {erreur}</p>}
         {liste && liste.length === 0 && <p className="pr-cb-vide">La corbeille est vide.</p>}
         {liste && liste.length > 0 && (
@@ -273,10 +310,22 @@ const PanneauCorbeille = ({ token, onClose, onRestaure }) => {
                   <button className="pr-btn pr-btn--ghost pr-btn--sm" onClick={() => remettre({ ids: [p.id_produit] })} disabled={enCours}>
                     <RotateCcw size={14} /> Remettre
                   </button>
+                  <button
+                    className="pr-btn pr-btn--ghost pr-btn--icon pr-btn--sm" title="Supprimer pour de bon" aria-label={`Supprimer ${p.nom} pour de bon`}
+                    onClick={() => { setInfo(""); setErreur(""); setAVider({ payload: { ids: [p.id_produit] }, libelle: `« ${p.nom} »`, pluriel: false }); }} disabled={enCours}
+                  >
+                    <Trash2 size={14} />
+                  </button>
                 </li>
               ))}
             </ol>
             <div className="pr-cb-actions">
+              <button
+                className="pr-btn pr-btn--ghost" disabled={enCours}
+                onClick={() => { setInfo(""); setErreur(""); setAVider({ payload: { tous: true }, libelle: `Les ${liste.length} produit${liste.length > 1 ? "s" : ""} de la corbeille`, pluriel: liste.length > 1 }); }}
+              >
+                <Trash2 size={16} /> Vider la corbeille
+              </button>
               <button className="pr-btn pr-btn--signal" onClick={() => remettre({ tous: true })} disabled={enCours}>
                 <RotateCcw size={16} /> Tout remettre ({liste.length})
               </button>

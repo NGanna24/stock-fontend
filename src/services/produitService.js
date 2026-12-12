@@ -447,6 +447,19 @@ class ProduitService {
         }
     }
 
+    /** Corbeille : vider (ids, ou tous = true), avec le mot de passe du patron */
+    static async viderCorbeille(token, { ids = [], tous = false, password }) {
+        try {
+            const response = await axios.post(`${API_URL.PRODUIT.GET_ALL}/corbeille/vider`, { ids, tous, password }, {
+                headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' }
+            });
+            return response.data;
+        } catch (error) {
+            console.error('❌ ViderCorbeille error:', error);
+            throw this.handleError(error);
+        }
+    }
+
     /** Corbeille : remettre des produits dans le catalogue. { ids: [..] } ou { tous: true } */
     static async restaurerCorbeille(token, { ids = [], tous = false }) {
         try {

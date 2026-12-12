@@ -1443,3 +1443,11 @@
   .pr-cb-modal, .pr-cb-panel { padding: 18px 16px; }
   .pr-cb-list li { flex-wrap: wrap; }
 }
+
+.pr-cb-vider {
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 14px; border: 1px solid var(--signal); border-radius: var(--radius);
+  background: var(--signal-tint);
+}
+.pr-cb-ok { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13.5px; color: var(--ink-2); }
+.pr-btn--icon.pr-btn--sm { width: 32px; }
