@@ -1950,14 +1950,15 @@ export default function Entrepot() {
 
             {produitToDelete && (
                 <ConfirmModal
+                    isOpen
+                    type="danger"
                     title="Supprimer ce produit ?"
-                    message={`« ${produitToDelete.nom} » sera retiré de l'entrepôt ${entrepotActif.nom}. Cette action est irréversible.`}
+                    message={`« ${produitToDelete.nom} » sera retiré de l'entrepôt ${entrepotActif?.nom || ''}. Cette action est irréversible.`}
                     confirmLabel={deleting ? 'Suppression…' : 'Supprimer'}
                     cancelLabel="Annuler"
-                    danger
-                    busy={deleting}
+                    loading={deleting}
                     onConfirm={handleConfirmDelete}
-                    onCancel={() => !deleting && setProduitToDelete(null)}
+                    onClose={() => !deleting && setProduitToDelete(null)}
                 />
             )}
         </div>
