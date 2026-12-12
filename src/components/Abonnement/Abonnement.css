@@ -1,4 +1,4 @@
-/* components/Abonnement/Abonnement.css : rappels et moyens de paiement */
+/* components/Abonnement/Abonnement.css : rappels et moyens des paiements */
 .abo-tete {
   display: flex; align-items: center; gap: 12px;
   padding: 12px 14px; margin-bottom: 14px;
