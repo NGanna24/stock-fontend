@@ -14,6 +14,8 @@ import MarqueService from "../../services/marqueService";
 import ModeleService from "../../services/modeleService";
 import UniteService from "../../services/uniteService";
 import FournisseurService from "../../services/fournisseurService";
+import CommandeAchatService from "../../services/commandeAchatService";
+import ProduitEntrepotService from "../../services/produitEntrepotService";
 import { useUser } from "../../context/AuthContext";
 import SelectSearch from "../../components/SelectSearch/SelectSearch";
 import StockSelector from "../../components/StockSelector/StockSelector";
@@ -173,6 +175,10 @@ const Produits = () => {
   const [marques, setMarques] = useState([]);
   const [modeles, setModeles] = useState([]);
   const [unites, setUnites] = useState([]);
+
+  // Valeur du stock : magasin, chaque entrepôt du compte, ou le total
+  const [valeursEntrepots, setValeursEntrepots] = useState([]); // [{ id_entrepot, nom, valeur, references }]
+  const [choixValeur, setChoixValeur] = useState("tous"); // "tous" | "magasin" | "e:<id>"
   const [fournisseurs, setFournisseurs] = useState([]);
 
   // ---------- Liste ----------
@@ -209,6 +215,8 @@ const Produits = () => {
   const [produitToView, setProduitToView] = useState(null);
 
   const canManage = !!user && peutFaire(user.role, "produits.modifier");
+  // Valeur du stock : réservée au patron (ou à un rôle à qui il donne « stock.valeur »)
+  const voitValeur = !!user && peutFaire(user.role, "stock.valeur");
 
   const showToast = (type, message) => {
     clearTimeout(toastTimer.current);
@@ -326,6 +334,53 @@ const Produits = () => {
     const sansPrix = allProduits.filter(sansPrixComplet).length;
     return { total, disponibles, rupture, faible, sansPrix, valeur, taux: total ? Math.round((enStock / total) * 100) : 0 };
   }, [allProduits]);
+
+  // Entrepôts dont le compte est propriétaire, avec la valeur de leur stock (prix d'achat)
+  useEffect(() => {
+    if (!(isAuthenticated && token) || !voitValeur) return;
+    let annule = false;
+    (async () => {
+      try {
+        const r = await CommandeAchatService.getDestinations(token);
+        const liste = (r && r.success && r.data) || [];
+        const valeurs = await Promise.all(liste.map(async (e) => {
+          try {
+            const rp = await ProduitEntrepotService.getAllProduits(token, e.id_entrepot);
+            const prods = (rp.data || rp.produits || []).filter((p) => p.actif !== 0 && p.actif !== false);
+            return {
+              id_entrepot: e.id_entrepot,
+              nom: e.nom || `Entrepôt ${e.id_entrepot}`,
+              valeur: prods.reduce((s, p) => s + num(p.quantite_stock) * num(p.prix_achat), 0),
+              references: prods.length,
+            };
+          } catch {
+            return null;
+          }
+        }));
+        if (!annule) setValeursEntrepots(valeurs.filter(Boolean));
+      } catch {
+        // Pas d'entrepôt ou pas le droit : on garde la valeur du magasin seule
+      }
+    })();
+    return () => { annule = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated, token, voitValeur]);
+
+  const valeurAffichee = useMemo(() => {
+    const totalEntrepots = valeursEntrepots.reduce((s, e) => s + e.valeur, 0);
+    const refsEntrepots = valeursEntrepots.reduce((s, e) => s + e.references, 0);
+    if (choixValeur === "magasin" || valeursEntrepots.length === 0) {
+      return { valeur: stats.valeur, sous: `Magasin · ${stats.total} référence${stats.total > 1 ? "s" : ""}` };
+    }
+    if (choixValeur.startsWith("e:")) {
+      const e = valeursEntrepots.find((x) => `e:${x.id_entrepot}` === choixValeur);
+      if (e) return { valeur: e.valeur, sous: `${e.nom} · ${e.references} référence${e.references > 1 ? "s" : ""}` };
+    }
+    return {
+      valeur: stats.valeur + totalEntrepots,
+      sous: `Magasin ${Math.round(stats.valeur).toLocaleString("fr-FR")} · Entrepôt${valeursEntrepots.length > 1 ? "s" : ""} ${Math.round(totalEntrepots).toLocaleString("fr-FR")} · ${stats.total + refsEntrepots} références`,
+    };
+  }, [choixValeur, valeursEntrepots, stats.valeur, stats.total]);
 
   // Produits qui correspondent à la recherche et aux filtres avancés
   const base = useMemo(
@@ -883,12 +938,30 @@ const renderTable = () => (
       </header>
 
       {/* ---------- Registre ---------- */}
-      <section className="pr-ledger" aria-label="Synthèse du stock">
+      <section className={`pr-ledger ${voitValeur ? "" : "pr-ledger--sans-valeur"}`} aria-label="Synthèse du stock">
+        {voitValeur && (
         <div className="pr-ledger-cell pr-ledger-main">
-          <span className="pr-ledger-label">Valeur estimée du stock (prix d'achat)</span>
-          <strong className="pr-ledger-figure">{Math.round(stats.valeur).toLocaleString("fr-FR")}<small>FCFA</small></strong>
-          <span className="pr-ledger-sub">sur {stats.total} référence{stats.total > 1 ? "s" : ""}</span>
+          <div className="pr-ledger-top">
+            <span className="pr-ledger-label">Valeur estimée du stock (prix d'achat)</span>
+            {valeursEntrepots.length > 0 && (
+              <select
+                className="pr-ledger-choix"
+                value={choixValeur}
+                onChange={(e) => setChoixValeur(e.target.value)}
+                aria-label="Stock à valoriser"
+              >
+                <option value="tous">Total (magasin et entrepôts)</option>
+                <option value="magasin">Magasin</option>
+                {valeursEntrepots.map((e) => (
+                  <option key={e.id_entrepot} value={`e:${e.id_entrepot}`}>{e.nom}</option>
+                ))}
+              </select>
+            )}
+          </div>
+          <strong className="pr-ledger-figure">{Math.round(valeurAffichee.valeur).toLocaleString("fr-FR")}<small>FCFA</small></strong>
+          <span className="pr-ledger-sub">{valeurAffichee.sous}</span>
         </div>
+        )}
         <div className="pr-ledger-cell">
           <span className="pr-ledger-label">À surveiller</span>
           <strong className="pr-ledger-mid">{stats.faible + stats.rupture}</strong>
