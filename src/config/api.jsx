@@ -478,6 +478,7 @@ ENTREPOT: {
     REGENERER_CODE: (id) => `${BASE_URL}/api/entrepots/${id}/regenerer-code`,
     GET_MEMBRES: (id) => `${BASE_URL}/api/entrepots/${id}/membres`,
     RETIRER_MEMBRE: (id, idMembre) => `${BASE_URL}/api/entrepots/${id}/membres/${idMembre}`,
+    QUITTER: (id) => `${BASE_URL}/api/entrepots/${id}/quitter`,
     GET_PRODUITS: (id) => `${BASE_URL}/api/entrepots/${id}/produits`,
     PARTAGER_PRODUIT: (id) => `${BASE_URL}/api/entrepots/${id}/produits`,
     RETIRER_PRODUIT: (id, idProduit) => `${BASE_URL}/api/entrepots/${id}/produits/${idProduit}`,
@@ -527,6 +528,11 @@ PRODUIT_ENTREPOT: {
 MOUVEMENT_ENTREPOT: {
     LIST: (id_entrepot) => `${BASE_URL}/api/entrepots/${id_entrepot}/mouvements`,
     SYNTHESE: (id_entrepot) => `${BASE_URL}/api/entrepots/${id_entrepot}/synthese`,
+    // Entrées et sorties saisies à la main, export Excel du stock
+    ENTREES: (id_entrepot) => `${BASE_URL}/api/entrepots/${id_entrepot}/entrees`,
+    SORTIES: (id_entrepot) => `${BASE_URL}/api/entrepots/${id_entrepot}/sorties`,
+    MOTIFS_SORTIE: (id_entrepot) => `${BASE_URL}/api/entrepots/${id_entrepot}/motifs-sortie`,
+    EXPORT_STOCK: (id_entrepot) => `${BASE_URL}/api/entrepots/${id_entrepot}/stock/export`,
 },
 INVENTAIRE_ENTREPOT: {
     BASE: (id_entrepot) => `${BASE_URL}/api/entrepots/${id_entrepot}/inventaires`,

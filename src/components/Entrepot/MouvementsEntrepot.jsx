@@ -144,7 +144,7 @@ export default function MouvementsEntrepot({ token, entrepotId, typeInitial = ''
                 </div>
             ) : (
                 <>
-                    <div className={`ep2-wrap ${loading ? 'is-loading' : ''}`}>
+                    <div className={`ep2-wrap ep2-wrap--mvt ${loading ? 'is-loading' : ''}`}>
                         <table className="ep2-table ep2-table--mvt">
                             <thead>
                                 <tr>
@@ -153,9 +153,9 @@ export default function MouvementsEntrepot({ token, entrepotId, typeInitial = ''
                                     <th>Type</th>
                                     <th>Produit</th>
                                     <th>Quantité</th>
-                                    <th>Stock après</th>
+                                    <th className="ep3-c-apres">Stock après</th>
                                     <th>Détail</th>
-                                    <th>Par</th>
+                                    <th className="ep3-c-par">Par</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -171,16 +171,18 @@ export default function MouvementsEntrepot({ token, entrepotId, typeInitial = ''
                                         <td>
                                             <Variation m={m} />
                                             {m.saisie && <div className="ep2-psub">saisi : {m.saisie}</div>}
+                                            <div className="ep2-psub ep3-mvt-apres-sm">stock : {m.avant.texte} → {m.apres.texte}</div>
                                         </td>
-                                        <td>
+                                        <td className="ep3-c-apres">
                                             <b>{m.apres.texte}</b>
                                             <div className="ep2-psub">avant : {m.avant.texte}</div>
                                         </td>
                                         <td className="ep2-detail">
                                             {m.notes || '—'}
                                             {m.lot && <div className="ep2-psub">Lot {m.lot}</div>}
+                                            <div className="ep2-psub ep3-par-sm">par {m.auteur || '—'}</div>
                                         </td>
-                                        <td className="ep2-psub ep2-nowrap">{m.auteur || '—'}</td>
+                                        <td className="ep2-psub ep2-nowrap ep3-c-par">{m.auteur || '—'}</td>
                                     </tr>
                                 ))}
                             </tbody>

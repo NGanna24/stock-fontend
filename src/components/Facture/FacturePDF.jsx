@@ -244,6 +244,7 @@ const styles = StyleSheet.create({
 
     colIndex: { width: '6%', textAlign: 'center' },
     colDesc: { width: '44%' },
+    modeleLigne: { fontSize: 7.5, color: '#64748b', fontWeight: 'normal' },
     colPrice: { width: '16%', textAlign: 'right' },
     colQty: { width: '14%', textAlign: 'center' },
     colAmount: { width: '20%', textAlign: 'right' },
@@ -676,6 +677,9 @@ const FactureClassique = ({ data }) => {
                                     <Text style={[styles.colDesc, styles.tableCellText]}>
                                         {ligne.produit_nom || 'Produit'}
                                         {ligne.marque_nom && ` - ${ligne.marque_nom}`}
+                                        {ligne.modele_nom ? (
+                                            <Text style={styles.modeleLigne}>{`\n${ligne.modele_nom}`}</Text>
+                                        ) : null}
                                     </Text>
                                     <Text style={[styles.colPrice, styles.tableCellText]}>
                                         {formatMontant(prix)}

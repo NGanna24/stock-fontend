@@ -1,0 +1,87 @@
+/* components/Entrepot/EntrepotGestion.css
+   Réglages de l'entrepôt, entrées / sorties de stock, fiche produit (panneau à droite).
+   Ces fenêtres s'ouvrent par-dessus la page : couleurs écrites en dur (mêmes que les fenêtres de transfert). */
+
+/* ---------- Onglets internes d'une fenêtre ---------- */
+.eg-seg { display: flex; gap: 4px; padding: 4px; margin-bottom: 14px; background: #f1f5f9; border-radius: 10px; flex-wrap: wrap; }
+.eg-seg button {
+    flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 34px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent;
+    font: 600 13px/1 inherit; color: #475569; cursor: pointer; white-space: nowrap;
+}
+.eg-seg button.is-on { background: #fff; color: #9a3412; box-shadow: 0 1px 2px rgba(15, 23, 42, .08); }
+
+.eg-form { display: flex; flex-direction: column; gap: 12px; }
+.eg-note { margin: 0; font-size: 12.5px; color: #64748b; line-height: 1.45; }
+.eg-etat { display: flex; align-items: center; gap: 8px; padding: 18px 4px; font-size: 13.5px; color: #64748b; }
+.eg-confirm { display: inline-flex; gap: 6px; margin-left: auto; flex: none; }
+
+/* Code d'accès */
+.eg-code { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px dashed #cbd5e1; border-radius: 10px; background: #f8fafc; }
+.eg-code span { flex: 1; font: 700 20px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .06em; color: #0f172a; }
+
+/* Membres */
+.eg-membres { list-style: none; margin: 0 0 10px; padding: 0; border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden; }
+.eg-membres li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-top: 1px solid #f1f5f9; flex-wrap: wrap; }
+.eg-membres li:first-child { border-top: 0; }
+.eg-n { width: 20px; flex: none; text-align: center; font-size: 12px; font-weight: 700; color: #94a3b8; }
+.eg-m-txt { display: flex; flex-direction: column; flex: 1; min-width: 160px; }
+.eg-m-txt strong { font-size: 14px; color: #0f172a; }
+.eg-m-txt small { font-size: 12px; color: #64748b; }
+.eg-tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; background: #f1f5f9; color: #475569; font-size: 11.5px; font-weight: 700; }
+.eg-tag--brand { background: #ffedd5; color: #9a3412; }
+.eg-quitter { color: #b91c1c; border-color: #fecaca; }
+
+/* Champs sous la liste (entrée / sortie) */
+.eg-champs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+.eg-champ-large { grid-column: 1 / -1; }
+@media (max-width: 560px) { .eg-champs { grid-template-columns: 1fr; } }
+
+/* ---------- Fiche produit : panneau à droite ---------- */
+.eg-fiche-fond { position: fixed; inset: 0; z-index: 950; background: rgba(15, 23, 42, .28); display: flex; justify-content: flex-end; }
+.eg-fiche {
+    width: min(460px, 100vw); height: 100%; background: #fff; display: flex; flex-direction: column;
+    box-shadow: -12px 0 40px rgba(15, 23, 42, .16); animation: eg-entree .18s ease-out; color: #0f172a;
+}
+@keyframes eg-entree { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.eg-fiche-tete { display: flex; justify-content: space-between; gap: 12px; padding: 18px 20px 14px; border-bottom: 1px solid #e2e8f0; }
+.eg-fiche-tete h3 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
+.eg-fiche-tete p { margin: 3px 0 0; font-size: 13px; color: #64748b; }
+.eg-fermer { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; color: #475569; cursor: pointer; }
+.eg-fiche-corps { flex: 1; overflow-y: auto; padding: 16px 20px 24px; }
+
+.eg-stock { display: flex; flex-direction: column; gap: 3px; padding: 14px 16px; border-radius: 12px; background: #f8fafc; border: 1px solid #e2e8f0; }
+.eg-stock strong { font-size: 24px; font-weight: 800; letter-spacing: -.01em; }
+.eg-stock small { font-size: 12.5px; color: #64748b; }
+.eg-etat { align-self: flex-start; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background: #f1f5f9; color: #475569; }
+.eg-etat--low { background: #fef3c7; color: #92400e; }
+.eg-etat--out { background: #fee2e2; color: #991b1b; }
+
+.eg-actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 14px 0; }
+.eg-act {
+    display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 4px; border: 1px solid #e2e8f0; border-radius: 10px;
+    background: #fff; font: 600 12.5px/1.1 inherit; color: #334155; cursor: pointer;
+}
+.eg-act svg { color: #c2410c; }
+.eg-act:hover:not(:disabled) { border-color: #fdba74; background: #fff7ed; }
+.eg-act:disabled { opacity: .45; cursor: not-allowed; }
+
+.eg-infos { margin: 0; border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden; }
+.eg-infos div { display: flex; justify-content: space-between; gap: 12px; padding: 9px 12px; border-top: 1px solid #f1f5f9; font-size: 13.5px; }
+.eg-infos div:first-child { border-top: 0; }
+.eg-infos dt { display: inline-flex; align-items: center; gap: 5px; color: #64748b; }
+.eg-infos dd { margin: 0; font-weight: 600; text-align: right; }
+
+.eg-h4 { display: flex; align-items: center; gap: 7px; margin: 18px 0 8px; font-size: 14px; font-weight: 800; }
+.eg-histo { list-style: none; margin: 0; padding: 0; }
+.eg-histo li { display: flex; align-items: flex-start; gap: 10px; padding: 9px 0; border-top: 1px solid #f1f5f9; }
+.eg-histo li:first-child { border-top: 0; }
+.eg-delta { flex: none; min-width: 74px; font-size: 13px; font-weight: 800; color: #475569; }
+.eg-delta.is-plus { color: #0f172a; }
+.eg-delta.is-moins { color: #b91c1c; }
+.eg-h-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.eg-h-txt strong { font-size: 13px; }
+.eg-h-txt small { font-size: 12px; color: #64748b; overflow-wrap: anywhere; }
+.eg-h-date { flex: none; text-align: right; font-size: 12px; color: #475569; display: flex; flex-direction: column; }
+.eg-h-date small { color: #94a3b8; }
+@media (max-width: 480px) { .eg-actions { grid-template-columns: repeat(2, 1fr); } }

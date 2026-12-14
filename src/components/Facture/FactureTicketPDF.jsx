@@ -291,6 +291,7 @@ const FactureTicketPDF = ({ data }) => {
                 {(l.produit_nom || 'Produit').toUpperCase()}
                 {l.marque_nom ? ` ${l.marque_nom}` : ''}
               </Text>
+              {l.modele_nom ? <Text style={styles.prodMeta}>{l.modele_nom}</Text> : null}
               <View style={styles.row}>
                 <Text style={styles.prodMeta}>
                   {qte} {uniteLabel} x {formatMontant(prix)}

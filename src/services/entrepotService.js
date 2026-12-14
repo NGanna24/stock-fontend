@@ -39,6 +39,53 @@ class EntrepotService {
         }
     }
 
+    /** Informations de l'entrepôt (propriétaire) : { nom, ville, adresse } */
+    static async update(token, id, data) {
+        try {
+            const r = await axios.put(API_URL.ENTREPOT.UPDATE(id), data, { headers: this.headers(token) });
+            return r.data;
+        } catch (error) {
+            throw this.handleError(error);
+        }
+    }
+
+    static async regenererCode(token, id) {
+        try {
+            const r = await axios.post(API_URL.ENTREPOT.REGENERER_CODE(id), {}, { headers: this.headers(token) });
+            return r.data;
+        } catch (error) {
+            throw this.handleError(error);
+        }
+    }
+
+    static async getMembres(token, id) {
+        try {
+            const r = await axios.get(API_URL.ENTREPOT.GET_MEMBRES(id), { headers: this.headers(token) });
+            return r.data;
+        } catch (error) {
+            throw this.handleError(error);
+        }
+    }
+
+    static async retirerMembre(token, id, idMembre) {
+        try {
+            const r = await axios.delete(API_URL.ENTREPOT.RETIRER_MEMBRE(id, idMembre), { headers: this.headers(token) });
+            return r.data;
+        } catch (error) {
+            throw this.handleError(error);
+        }
+    }
+
+    /** Un membre quitte l'entrepôt */
+    static async quitter(token, id) {
+        try {
+            const r = await axios.post(API_URL.ENTREPOT.QUITTER(id), {}, { headers: this.headers(token) });
+            return r.data;
+        } catch (error) {
+            throw this.handleError(error);
+        }
+    }
+
     static handleError(error) {
         if (error.response) {
             return new Error(

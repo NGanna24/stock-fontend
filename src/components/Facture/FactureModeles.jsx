@@ -42,6 +42,11 @@ const STATUTS = {
   en_attente: 'En attente', payee: 'Payée', partiellement_payee: 'Payée en partie', en_retard: 'En retard', annulee: 'Annulée',
 };
 
+// Deuxième ligne de la désignation : le modèle du produit
+const LigneModele = ({ modele }) => (modele
+  ? <Text style={{ fontSize: 7.5, color: '#64748b', fontWeight: 'normal' }}>{`\n${modele}`}</Text>
+  : null);
+
 // Tout ce que les modèles affichent, calculé une fois
 export function preparerFacture(data) {
   const d = data || {};
@@ -53,6 +58,8 @@ export function preparerFacture(data) {
     return {
       numero: String(i + 1).padStart(2, '0'),
       nom: [l.produit_nom || 'Produit', l.marque_nom].filter(Boolean).join(' - '),
+      // Affiché sous le nom : le client sait quel modèle il a acheté
+      modele: l.modele_nom || '',
       qte, prix, remise, total: qte * prix * (1 - remise / 100),
       // Colonne Qté : « 2 Cartons »
       qteTexte: quantiteAvecUnite(qte, l),
@@ -192,7 +199,7 @@ export function FactureModerne({ data }) {
         {f.lignes.length === 0 ? <View style={m.tr}><Text style={m.gris}>Aucun produit</Text></View> : f.lignes.map((l) => (
           <View key={l.numero} style={m.tr} wrap={false}>
             <Text style={[m.cN, m.gris]}>{l.numero}</Text>
-            <Text style={m.cD}>{l.nom}{l.remise ? ` (remise ${l.remise} %)` : ''}</Text>
+            <Text style={m.cD}>{l.nom}{l.remise ? ` (remise ${l.remise} %)` : ''}<LigneModele modele={l.modele} /></Text>
             <Text style={m.cP}>{montant(l.prix)}</Text>
             <Text style={m.cQ}>{l.qteTexte}</Text>
             <Text style={[m.cM, { fontWeight: 'bold' }]}>{montant(l.total)}</Text>
@@ -321,7 +328,7 @@ export function FactureEpure({ data }) {
         {f.lignes.length === 0 ? <View style={e.tr}><Text style={{ color: C.gris }}>Aucun produit</Text></View> : f.lignes.map((l) => (
           <View key={l.numero} style={e.tr} wrap={false}>
             <Text style={[e.cN, { color: C.gris }]}>{l.numero}</Text>
-            <Text style={e.cD}>{l.nom}{l.remise ? ` (remise ${l.remise} %)` : ''}</Text>
+            <Text style={e.cD}>{l.nom}{l.remise ? ` (remise ${l.remise} %)` : ''}<LigneModele modele={l.modele} /></Text>
             <Text style={e.cP}>{montant(l.prix)}</Text>
             <Text style={e.cQ}>{l.qteTexte}</Text>
             <Text style={e.cM}>{montant(l.total)}</Text>
@@ -436,7 +443,7 @@ export function FactureCompact({ data }) {
         {f.lignes.length === 0 ? <View style={k.tr}><Text style={{ color: C.gris }}>Aucun produit</Text></View> : f.lignes.map((l, i) => (
           <View key={l.numero} style={[k.tr, i % 2 ? k.trAlt : {}]} wrap={false}>
             <Text style={[k.cN, { color: C.gris }]}>{l.numero}</Text>
-            <Text style={k.cD}>{l.nom}{l.remise ? ` (−${l.remise} %)` : ''}</Text>
+            <Text style={k.cD}>{l.nom}{l.remise ? ` (−${l.remise} %)` : ''}<LigneModele modele={l.modele} /></Text>
             <Text style={k.cP}>{montant(l.prix)}</Text>
             <Text style={k.cQ}>{l.qteTexte}</Text>
             <Text style={k.cM}>{montant(l.total)}</Text>

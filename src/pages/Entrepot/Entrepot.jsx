@@ -7,8 +7,15 @@ import {
     Tag, Building, MapPin, Search, Package, AlertTriangle,
     XCircle, RefreshCw, Edit, Send, LogIn, Copy,
     ArrowDown, ArrowUp, ChevronLeft, Crown, Users, ClipboardCheck, Settings,
-    MoreHorizontal, FileSpreadsheet,
+    MoreHorizontal, FileSpreadsheet, ArrowDownToLine, ArrowUpFromLine, Download, Printer, ChevronDown, Check,
 } from 'lucide-react';
+import { pdf } from '@react-pdf/renderer';
+import ReglagesEntrepot from '../../components/Entrepot/ReglagesEntrepot';
+import MouvementManuel from '../../components/Entrepot/MouvementManuel';
+import FicheProduitEntrepot from '../../components/Entrepot/FicheProduitEntrepot';
+import FicheStockPDF from '../../components/Entrepot/FicheStockPDF';
+import ApercuImpression from '../../components/Impression/ApercuImpression';
+import MouvementEntrepotService from '../../services/mouvementEntrepotService';
 import EntrepotService from '../../services/entrepotService';
 import ProduitEntrepotService from '../../services/produitEntrepotService';
 import CategorieService from '../../services/categorieService';
@@ -860,7 +867,7 @@ function ModalAddProduit({ token, entrepotId, produit, onClose, onAdded, onError
                                         <strong>Stock et emplacement (facultatif)</strong>
                                         <span>
                                             {isEdit
-                                                ? "Ajustez le stock ou l'emplacement, ou passez cette étape si rien ne change."
+                                                ? "Ajustez le minimum, le maximum ou l'emplacement, ou passez cette étape si rien ne change."
                                                 : "Renseignez-les maintenant ou complétez-les plus tard."}
                                         </span>
                                     </div>
@@ -874,6 +881,11 @@ function ModalAddProduit({ token, entrepotId, produit, onClose, onAdded, onError
                                             <p>Choisissez d'abord une <strong>unité de base</strong> pour saisir le stock.</p>
                                         </div>
                                     )}
+                                    {isEdit && (
+                                        <p className="ep-hint-emp">
+                                            Le stock actuel ne se modifie pas ici : utilisez <strong>Entrée</strong>, <strong>Sortie</strong> ou un <strong>inventaire</strong>, pour que chaque changement garde une trace.
+                                        </p>
+                                    )}
                                     <div className="ep-grid3">
                                         {[
                                             ["quantite_stock", "Stock actuel"],
@@ -881,7 +893,7 @@ function ModalAddProduit({ token, entrepotId, produit, onClose, onAdded, onError
                                             ["quantite_maximale", "Stock maximum"],
                                         ].map(([name, label]) => (
                                             <div className="ep-field" key={name}>
-                                                <label className="ep-lbl">{label}</label>
+                                                <label className="ep-lbl">{label}{isEdit && name === "quantite_stock" ? " (lecture seule)" : ""}</label>
                                                 <StockInputWithSelector
                                                     value={formData[name]}
                                                     onChange={handleInputChange}
@@ -889,7 +901,7 @@ function ModalAddProduit({ token, entrepotId, produit, onClose, onAdded, onError
                                                     idProduit={createdProduitId || "new"}
                                                     unitesVente={unitesVente.filter((u) => !u.isDeleted)}
                                                     uniteBase={uniteSelectionnee ? { nom: uniteSelectionnee.nom, symbole: uniteSelectionnee.symbole || "" } : null}
-                                                    disabled={saving || !formData.id_unite}
+                                                    disabled={saving || !formData.id_unite || (isEdit && name === "quantite_stock")}
                                                     placeholder={!formData.id_unite ? "Choisir l'unité de base" : "0"}
                                                 />
                                             </div>
@@ -906,7 +918,7 @@ function ModalAddProduit({ token, entrepotId, produit, onClose, onAdded, onError
                                             ...prev, ...noms, id_emplacement: id || "", emplacement_change: true,
                                         }))}
                                     />
-                                    <p className="ep-hint-emp">Les listes de cet entrepôt se gèrent dans l'onglet Emplacements, bouton « Gérer les listes ».</p>
+                                    <p className="ep-hint-emp">Les listes de cet entrepôt se gèrent depuis le menu « … » en haut, puis « Gérer les emplacements ».</p>
                                 </section>
                             </>
                         )}
@@ -1025,7 +1037,23 @@ export default function Entrepot() {
         document.addEventListener('keydown', echap);
         return () => { document.removeEventListener('mousedown', fermer); document.removeEventListener('keydown', echap); };
     }, [menuPlus]);
-    const [vue, setVue] = useState('produits');
+    // Vue d'ensemble d'abord : ce qu'il y a à faire dans l'entrepôt
+    const [vue, setVue] = useState('apercu');
+    const [showReglages, setShowReglages] = useState(null);       // partie ouverte : 'infos' | 'code' | 'membres'
+    const [mouvementManuel, setMouvementManuel] = useState(null); // { sens: 'entree' | 'sortie', ids: [] }
+    const [ficheId, setFicheId] = useState(null);                 // produit affiché dans le panneau de droite
+    const [ficheCle, setFicheCle] = useState(0);                  // recharge l'historique de la fiche
+    const [impression, setImpression] = useState(null);           // 'stock' | 'comptage'
+    const [menuEntrepots, setMenuEntrepots] = useState(false);
+    const menuEntrepotsRef = useRef(null);
+    useEffect(() => {
+        if (!menuEntrepots) return undefined;
+        const fermer = (e) => { if (menuEntrepotsRef.current && !menuEntrepotsRef.current.contains(e.target)) setMenuEntrepots(false); };
+        const echap = (e) => { if (e.key === 'Escape') setMenuEntrepots(false); };
+        document.addEventListener('mousedown', fermer);
+        document.addEventListener('keydown', echap);
+        return () => { document.removeEventListener('mousedown', fermer); document.removeEventListener('keydown', echap); };
+    }, [menuEntrepots]);
     // Explorateur : dossier choisi à gauche (null = tout l'entrepôt, '' = non rangé)
     const [dossierZone, setDossierZone] = useState(null);
     const [dossierRayon, setDossierRayon] = useState(null);
@@ -1296,6 +1324,42 @@ export default function Entrepot() {
         if (!applique) setVue('transferts');
     }, [showToast, loadProduits, refreshTransfertsCount]);
 
+    /* ---------- Entrée / sortie de stock ---------- */
+    const ouvrirMouvement = useCallback((sens, ids = []) => {
+        setMouvementManuel({ sens, ids });
+    }, []);
+    const handleMouvementFait = useCallback((res) => {
+        setMouvementManuel(null);
+        showToast('success', res?.message || 'Mouvement enregistré');
+        loadProduits();
+        setFicheCle((k) => k + 1);
+    }, [showToast, loadProduits]);
+
+    /* ---------- Export Excel du stock ---------- */
+    const exporterExcel = useCallback(async () => {
+        try {
+            await MouvementEntrepotService.exporterStock(token, entrepotActif.id_entrepot);
+            showToast('success', 'Fichier Excel du stock téléchargé');
+        } catch (err) {
+            showToast('error', err.message || "Export impossible");
+        }
+    }, [token, entrepotActif, showToast]);
+
+    /* ---------- Réglages : mise à jour ou départ ---------- */
+    const handleReglagesSaved = useCallback(async (maj) => {
+        if (maj) setEntrepotActif((prev) => ({ ...prev, ...maj, role_membre: prev?.role_membre }));
+        try { await refreshEntrepots?.(); } catch { /* la page garde les nouvelles valeurs */ }
+    }, [refreshEntrepots]);
+    const handleQuitte = useCallback(async () => {
+        setShowReglages(null);
+        try {
+            const res = await refreshEntrepots?.();
+            setEntrepotActif(Array.isArray(res) && res.length > 0 ? res[0] : null);
+        } catch {
+            setEntrepotActif(null);
+        }
+    }, [refreshEntrepots]);
+
     /* ---------- Rendu : aucun entrepôt ---------- */
     if (!entrepotActif) {
         return (
@@ -1339,6 +1403,8 @@ export default function Entrepot() {
         );
     }
 
+    const estProprio = entrepotActif.role_membre === 'proprietaire' || !!transfertsInfo.est_proprietaire;
+
     /* ---------- Rendu principal ---------- */
     const renderEntete = (rows, offset, mode, cle) => (
         <thead>
@@ -1366,7 +1432,7 @@ export default function Entrepot() {
                         </button>
                     ) : 'Produit'}
                 </th>
-                <th>{mode === 'ex' ? 'Où' : mode === 'stock' ? 'Emplacement' : 'Rayon · Étagère'}</th>
+                <th className="ep3-c-ou">{mode === 'ex' ? 'Où' : mode === 'stock' ? 'Emplacement' : 'Rayon · Étagère'}</th>
                 <th>
                     {mode !== 'plan' ? (
                         <button className={`ep2-sort ${tri.col === 'stock' ? 'is-on' : ''}`} onClick={() => trierPar('stock')}>
@@ -1409,12 +1475,16 @@ export default function Entrepot() {
                 </td>
                 <td className="ep2-num">{numero}</td>
                 <td>
-                    <div className="ep2-pname">{p.nom}</div>
+                    <button type="button" className="ep3-pname" onClick={() => setFicheId(pid)} title="Voir la fiche du produit">
+                        {p.nom}
+                    </button>
                     <div className="ep2-psub">
                         {[p.categorie_nom, p.marque_nom, p.modele_nom].filter(Boolean).join(' · ') || p.description || '—'}
                     </div>
+                    {/* Écran plus étroit : l'emplacement passe sous le nom */}
+                    <div className="ep2-psub ep3-ou-sm"><EmplacementTexte p={p} sansZone={mode === 'ex' && dossierZone !== null && dossierZone !== '' && !searchQuery.trim()} /></div>
                 </td>
-                <td>
+                <td className="ep3-c-ou">
                     {mode === 'ex'
                         ? <EmplacementTexte p={p} sansZone={dossierZone !== null && dossierZone !== '' && !searchQuery.trim()} />
                         : mode === 'stock'
@@ -1501,99 +1571,116 @@ export default function Entrepot() {
         <div className="ep2-page">
             <Toast toast={toast} />
 
-            {/* Panneau d'entrée de quai : identité + indicateurs */}
-            <header className="ep2-head">
-                <div className="ep2-head-top">
-                    <div className="ep2-id">
-                        <div className="ep2-logo"><Warehouse size={26} /></div>
-                        <div className="ep2-id-text">
-                            <div className="ep2-title">
-                                <h1>{entrepotActif.nom}</h1>
-                                <span className={`ep2-role ${transfertsInfo.est_proprietaire ? 'ep2-role--owner' : ''}`}>
-                                    {transfertsInfo.est_proprietaire
-                                        ? <><Crown size={12} /> Propriétaire</>
-                                        : <><Users size={12} /> Membre</>}
-                                </span>
-                            </div>
-                            <div className="ep2-meta">
-                                {entrepotActif.ville && <span><MapPin size={14} /> {entrepotActif.ville}</span>}
-                                <span><Layers size={14} /> {zonesCount} emplacement{zonesCount > 1 ? 's' : ''}</span>
-                                {entrepotActif.code_acces && (
-                                    <span className="ep2-code" title="Donnez ce code aux autres comptes pour qu'ils rejoignent l'entrepôt">
-                                        Code d'accès <b>{entrepotActif.code_acces}</b>
-                                        <button
-                                            type="button"
-                                            onClick={() => copierCode(entrepotActif.code_acces)}
-                                            aria-label="Copier le code d'accès"
-                                            title="Copier le code"
-                                        >
-                                            <Copy size={14} />
-                                        </button>
-                                    </span>
-                                )}
-                            </div>
+            {/* En-tête compact : identité de l'entrepôt, changement d'entrepôt, actions du jour */}
+            <header className="ep3-head">
+                <div className="ep3-id">
+                    <div className="ep2-logo"><Warehouse size={22} /></div>
+                    <div className="ep3-id-text">
+                        <div className="ep3-title">
+                            <h1>{entrepotActif.nom}</h1>
+                            <span className={`ep2-role ${estProprio ? 'ep2-role--owner' : ''}`}>
+                                {estProprio ? <><Crown size={12} /> Propriétaire</> : <><Users size={12} /> Membre</>}
+                            </span>
+                        </div>
+                        <div className="ep3-meta">
+                            {entrepotActif.ville && <span><MapPin size={13} /> {entrepotActif.ville}</span>}
+                            <span><Layers size={13} /> {zonesCount} emplacement{zonesCount > 1 ? 's' : ''}</span>
+                            {!estProprio && entrepotActif.proprietaire_nom && <span>Propriétaire : {entrepotActif.proprietaire_nom}</span>}
                         </div>
                     </div>
+                </div>
 
-                    <div className="ep2-actions">
-                        {Array.isArray(mesEntrepots) && mesEntrepots.length > 1 && (
-                            <select
-                                className="ep2-select"
-                                value={entrepotActif.id_entrepot}
-                                onChange={(e) => {
-                                    const id = Number(e.target.value);
-                                    const found = mesEntrepots.find((x) => Number(x.id_entrepot) === id);
-                                    if (found) setEntrepotActif(found);
-                                }}
-                                aria-label="Changer d'entrepôt"
-                            >
-                                {mesEntrepots.map((ent) => (
-                                    <option key={ent.id_entrepot} value={ent.id_entrepot}>{ent.nom}</option>
+                <div className="ep3-actions">
+                    {/* Changer d'entrepôt, en créer ou en rejoindre un */}
+                    <div className="ep3-menu-wrap" ref={menuEntrepotsRef}>
+                        <button type="button" className="ep2-btn ep3-switch" aria-haspopup="menu" aria-expanded={menuEntrepots}
+                                onClick={() => setMenuEntrepots((v) => !v)} title="Changer d'entrepôt">
+                            <Warehouse size={15} /> <span className="ep3-switch-txt">Entrepôts</span>
+                            {Array.isArray(mesEntrepots) && mesEntrepots.length > 1 && <span className="ep2-pill">{mesEntrepots.length}</span>}
+                            <ChevronDown size={14} />
+                        </button>
+                        {menuEntrepots && (
+                            <div className="ep2-plus-menu ep3-menu-ent" role="menu">
+                                <div className="ep3-menu-titre">Mes entrepôts</div>
+                                {(mesEntrepots || []).map((ent, i) => (
+                                    <button key={ent.id_entrepot} role="menuitemradio" aria-checked={ent.id_entrepot === entrepotActif.id_entrepot}
+                                            onClick={() => { setMenuEntrepots(false); setEntrepotActif(ent); setVue('apercu'); setFicheId(null); }}>
+                                        <span className="ep3-menu-n">{i + 1}</span>
+                                        <span className="ep3-menu-txt">
+                                            <b>{ent.nom}</b>
+                                            <small>{ent.role_membre === 'proprietaire' ? 'Propriétaire' : `Membre · ${ent.proprietaire_nom || ''}`}{ent.ville ? ` · ${ent.ville}` : ''}</small>
+                                        </span>
+                                        {ent.id_entrepot === entrepotActif.id_entrepot && <Check size={15} />}
+                                    </button>
                                 ))}
-                            </select>
+                                <div className="ep3-menu-sep" />
+                                <button role="menuitem" onClick={() => { setMenuEntrepots(false); setShowCreate(true); }}>
+                                    <Plus size={15} /> Créer un entrepôt
+                                </button>
+                                <button role="menuitem" onClick={() => { setMenuEntrepots(false); setShowRejoindre(true); }}>
+                                    <LogIn size={15} /> Rejoindre avec un code
+                                </button>
+                            </div>
                         )}
-                        <button className="ep2-btn" onClick={() => setShowImport(true)}>
-                            <FileSpreadsheet size={15} /> Importer Excel
+                    </div>
+
+                    <button className="ep2-btn" onClick={() => ouvrirMouvement('entree')} title="Marchandise arrivée hors commande">
+                        <ArrowDownToLine size={15} /> Entrée
+                    </button>
+                    <button className="ep2-btn" onClick={() => ouvrirMouvement('sortie')} title="Casse, perte, vente directe…">
+                        <ArrowUpFromLine size={15} /> Sortie
+                    </button>
+                    <button className="ep2-btn ep2-btn--primary" onClick={handleOpenAdd}>
+                        <Plus size={15} /> Ajouter un produit
+                    </button>
+                    <div className="ep2-plus-actions" ref={menuPlusRef}>
+                        <button type="button" className="ep2-icon-btn" aria-haspopup="menu" aria-expanded={menuPlus}
+                                aria-label="Plus d'actions" title="Plus d'actions" onClick={() => setMenuPlus((v) => !v)}>
+                            <MoreHorizontal size={18} />
                         </button>
-                        <button className="ep2-btn ep2-btn--primary" onClick={handleOpenAdd}>
-                            <Plus size={15} /> Ajouter un produit
-                        </button>
-                        <div className="ep2-plus-actions" ref={menuPlusRef}>
-                            <button
-                                type="button"
-                                className="ep2-icon-btn"
-                                aria-haspopup="menu"
-                                aria-expanded={menuPlus}
-                                aria-label="Plus d'actions"
-                                title="Plus d'actions"
-                                onClick={() => setMenuPlus((v) => !v)}
-                            >
-                                <MoreHorizontal size={18} />
-                            </button>
-                            {menuPlus && (
-                                <div className="ep2-plus-menu" role="menu">
-                                    <button role="menuitem" onClick={() => { setMenuPlus(false); setVue('listes'); }}>
-                                        <Settings size={15} /> Gérer les emplacements
-                                    </button>
-                                    <button role="menuitem" onClick={() => { setMenuPlus(false); setShowRejoindre(true); }}>
-                                        <LogIn size={15} /> Rejoindre un entrepôt
-                                    </button>
-                                    <button role="menuitem" onClick={() => { setMenuPlus(false); setShowCreate(true); }}>
-                                        <Plus size={15} /> Créer un entrepôt
-                                    </button>
-                                </div>
-                            )}
-                        </div>
+                        {menuPlus && (
+                            <div className="ep2-plus-menu" role="menu">
+                                <button role="menuitem" onClick={() => { setMenuPlus(false); setShowImport(true); }}>
+                                    <FileSpreadsheet size={15} /> Importer depuis Excel
+                                </button>
+                                <button role="menuitem" onClick={() => { setMenuPlus(false); exporterExcel(); }}>
+                                    <Download size={15} /> Exporter le stock (Excel)
+                                </button>
+                                <button role="menuitem" onClick={() => { setMenuPlus(false); setImpression('stock'); }}>
+                                    <Printer size={15} /> Imprimer l'état du stock
+                                </button>
+                                <button role="menuitem" onClick={() => { setMenuPlus(false); setImpression('comptage'); }}>
+                                    <ClipboardCheck size={15} /> Imprimer une fiche de comptage
+                                </button>
+                                <div className="ep3-menu-sep" />
+                                <button role="menuitem" onClick={() => { setMenuPlus(false); setVue('listes'); }}>
+                                    <Layers size={15} /> Gérer les emplacements
+                                </button>
+                                <button role="menuitem" onClick={() => { setMenuPlus(false); setShowReglages('infos'); }}>
+                                    <Settings size={15} /> Réglages de l'entrepôt
+                                </button>
+                            </div>
+                        )}
                     </div>
                 </div>
             </header>
 
-            {/* Onglets */}
+            {/* Onglets, dans l'ordre où on s'en sert */}
             <div className="ep2-tabs" role="tablist">
+                <button role="tab" aria-selected={vue === 'apercu'}
+                        className={`ep2-tab ${vue === 'apercu' ? 'is-active' : ''}`}
+                        onClick={() => setVue('apercu')}>
+                    <Info size={16} /> Vue d'ensemble
+                </button>
                 <button role="tab" aria-selected={vue === 'produits' || vue === 'listes'}
                         className={`ep2-tab ${vue === 'produits' || vue === 'listes' ? 'is-active' : ''}`}
                         onClick={() => setVue('produits')}>
                     <Package size={16} /> Stock <span className="ep2-pill">{stats.total}</span>
+                </button>
+                <button role="tab" aria-selected={vue === 'mouvements'}
+                        className={`ep2-tab ${vue === 'mouvements' ? 'is-active' : ''}`}
+                        onClick={() => { setTypeMouvement(''); setVue('mouvements'); }}>
+                    <ArrowUp size={16} /><ArrowDown size={16} style={{ marginLeft: -10 }} /> Mouvements
                 </button>
                 <button role="tab" aria-selected={vue === 'transferts'}
                         className={`ep2-tab ${vue === 'transferts' ? 'is-active' : ''}`}
@@ -1601,20 +1688,10 @@ export default function Entrepot() {
                     <Send size={16} /> Transferts
                     {transfertsInfo.count > 0 && <span className="ep2-pill ep2-pill--alert" title="Demandes en attente">{transfertsInfo.count}</span>}
                 </button>
-                <button role="tab" aria-selected={vue === 'mouvements'}
-                        className={`ep2-tab ${vue === 'mouvements' ? 'is-active' : ''}`}
-                        onClick={() => { setTypeMouvement(''); setVue('mouvements'); }}>
-                    <ArrowUp size={16} /><ArrowDown size={16} style={{ marginLeft: -10 }} /> Mouvements
-                </button>
                 <button role="tab" aria-selected={vue === 'inventaire'}
                         className={`ep2-tab ${vue === 'inventaire' ? 'is-active' : ''}`}
                         onClick={() => setVue('inventaire')}>
                     <ClipboardCheck size={16} /> Inventaire
-                </button>
-                <button role="tab" aria-selected={vue === 'apercu'}
-                        className={`ep2-tab ${vue === 'apercu' ? 'is-active' : ''}`}
-                        onClick={() => setVue('apercu')}>
-                    <Info size={16} /> Aperçu
                 </button>
             </div>
 
@@ -1630,7 +1707,7 @@ export default function Entrepot() {
 
             {vue === 'mouvements' && (
                 <MouvementsEntrepot
-                    key={`${entrepotActif.id_entrepot}-${typeMouvement}`}
+                    key={`${entrepotActif.id_entrepot}-${typeMouvement}-${ficheCle}`}
                     token={token}
                     entrepotId={entrepotActif.id_entrepot}
                     typeInitial={typeMouvement}
@@ -1944,6 +2021,71 @@ export default function Entrepot() {
                     produit={produitEnEdition}
                     onClose={handleCloseModal}
                     onAdded={handleProduitSaved}
+                    onError={(msg) => showToast('error', msg)}
+                />
+            )}
+
+            {showReglages && (
+                <ReglagesEntrepot
+                    key={`reglages-${entrepotActif.id_entrepot}`}
+                    token={token}
+                    entrepot={entrepotActif}
+                    estProprietaire={estProprio}
+                    partieInitiale={showReglages}
+                    onClose={() => setShowReglages(null)}
+                    onSaved={handleReglagesSaved}
+                    onQuitte={handleQuitte}
+                    onToast={showToast}
+                />
+            )}
+
+            {mouvementManuel && (
+                <MouvementManuel
+                    token={token}
+                    entrepotId={entrepotActif.id_entrepot}
+                    sens={mouvementManuel.sens}
+                    produits={produits}
+                    idsInitiaux={mouvementManuel.ids}
+                    onClose={() => setMouvementManuel(null)}
+                    onDone={handleMouvementFait}
+                />
+            )}
+
+            {ficheId && (() => {
+                const p = produits.find((x) => getPid(x) === ficheId);
+                if (!p) return null;
+                return (
+                    <FicheProduitEntrepot
+                        token={token}
+                        entrepotId={entrepotActif.id_entrepot}
+                        produit={p}
+                        cle={ficheCle}
+                        onClose={() => setFicheId(null)}
+                        onEntree={() => ouvrirMouvement('entree', [ficheId])}
+                        onSortie={() => ouvrirMouvement('sortie', [ficheId])}
+                        onTransferer={() => setProduitToTransfer(p)}
+                        onModifier={() => { setFicheId(null); handleOpenEdit(p); }}
+                    />
+                );
+            })()}
+
+            {impression && (
+                <ApercuImpression
+                    titre={impression === 'comptage' ? 'Fiche de comptage' : "État du stock"}
+                    sousTitre={entrepotActif.nom}
+                    getBlob={() => pdf(
+                        <FicheStockPDF
+                            entrepot={entrepotActif}
+                            mode={impression}
+                            produits={vue === 'produits' ? produitsTries : produits}
+                            titreFiltre={vue === 'produits' && (dossierZone !== null || stockFilter !== 'all' || searchQuery.trim())
+                                ? (searchQuery.trim() ? `Recherche « ${searchQuery.trim()} »` : stockFilter === 'low' ? 'Stock bas' : stockFilter === 'out' ? 'Ruptures'
+                                    : dossierZone === '' ? 'Non rangé' : [dossierZone, dossierRayon].filter(Boolean).join(' › '))
+                                : null}
+                        />
+                    ).toBlob()}
+                    fileName={`${impression === 'comptage' ? 'Comptage' : 'Stock'}_${entrepotActif.nom.replace(/[^a-zA-Z0-9]+/g, '_')}.pdf`}
+                    onClose={() => setImpression(null)}
                     onError={(msg) => showToast('error', msg)}
                 />
             )}
