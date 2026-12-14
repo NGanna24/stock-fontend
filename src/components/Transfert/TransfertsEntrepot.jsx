@@ -127,6 +127,7 @@ export default function TransfertsEntrepot({ token, entrepotId = null, onError, 
     }, [tous]);
 
     /* ---- Filtrage + tri ---- */
+    const nomAvecModele = (l) => [l.produit_nom, l.modele_nom].filter(Boolean).join(' ');
     const filtres = useMemo(() => {
         const q = norm(recherche.trim());
         const liste = tous.filter((t) => {
@@ -136,11 +137,13 @@ export default function TransfertsEntrepot({ token, entrepotId = null, onError, 
             if (du && d < du) return false;
             if (au && d > au) return false;
             if (!q) return true;
-            return norm([
+            // Chaque mot doit se retrouver quelque part (« yuxing cg125 »)
+            const texte = norm([
                 t.numero_transfert, t.produit_nom, t.marque_nom, t.modele_nom,
                 t.magasin_nom, t.demandeur_nom, t.motif, t.produit_destination_nom, t.entrepot_nom,
-                ...(t.lignes || []).map((l) => `${l.produit_nom} ${l.marque_nom || ''} ${l.numero_transfert}`),
-            ].filter(Boolean).join(' ')).includes(q);
+                ...(t.lignes || []).map((l) => `${l.produit_nom} ${l.marque_nom || ''} ${l.modele_nom || ''} ${l.numero_transfert}`),
+            ].filter(Boolean).join(' '));
+            return q.split(/\s+/).every((mot) => texte.includes(mot));
         });
         liste.sort((a, b) => {
             const diff = new Date(a.date_creation) - new Date(b.date_creation) || a.id_transfert - b.id_transfert;
@@ -230,7 +233,7 @@ export default function TransfertsEntrepot({ token, entrepotId = null, onError, 
                     <Search size={15} />
                     <input
                         type="text"
-                        placeholder="Rechercher : n° de transfert, produit, magasin, motif…"
+                        placeholder="N° de transfert, produit, marque, modèle, magasin…"
                         value={recherche}
                         onChange={(e) => setRecherche(e.target.value)}
                     />
@@ -328,9 +331,9 @@ export default function TransfertsEntrepot({ token, entrepotId = null, onError, 
                                         <td>
                                             {t.isLot ? (
                                                 <>
-                                                    <div className="trx-main">{t.nb_produits} produits <span className="trx-tag">{versEntrepot(t) ? 'Envoi' : 'Panier'}</span></div>
-                                                    <div className="trx-sub" title={t.lignes.map((l) => l.produit_nom).join(', ')}>
-                                                        {t.lignes.slice(0, 3).map((l) => l.produit_nom).join(', ')}
+                                                    <div className="trx-main">{t.nb_produits} produit{t.nb_produits > 1 ? 's' : ''} <span className="trx-tag">{versEntrepot(t) ? 'Envoi' : 'Panier'}</span></div>
+                                                    <div className="trx-sub" title={t.lignes.map(nomAvecModele).join(', ')}>
+                                                        {t.lignes.slice(0, 3).map(nomAvecModele).join(', ')}
                                                         {t.lignes.length > 3 && `… +${t.lignes.length - 3}`}
                                                     </div>
                                                 </>
@@ -409,6 +412,73 @@ export default function TransfertsEntrepot({ token, entrepotId = null, onError, 
                             </tbody>
                         </table>
                     </div>
+
+                    {/* Téléphone : une carte par transfert */}
+                    <ol className="ep4-trxs">
+                        {visibles.map((t, i) => {
+                            const mm = [t.marque_nom, t.modele_nom].filter(Boolean).join(' · ');
+                            return (
+                                <li key={t.id_transfert} className={`ep4-trx ${t.statut === 'en_attente' ? 'is-pending' : ''}`}>
+                                    <div className="ep4-mvt-haut">
+                                        <div className="ep4-mvt-prod">
+                                            {t.isLot ? (
+                                                <>
+                                                    <span className="ep4-nom"><span className="ep4-n">{i + 1}.</span> {t.nb_produits} produit{t.nb_produits > 1 ? 's' : ''}</span>
+                                                    <ul className="ep4-trx-lignes">
+                                                        {t.lignes.slice(0, 4).map((l) => (
+                                                            <li key={l.id_transfert}>
+                                                                <b>{l.produit_nom}</b>
+                                                                {(l.marque_nom || l.modele_nom) && <span> · {[l.marque_nom, l.modele_nom].filter(Boolean).join(' · ')}</span>}
+                                                            </li>
+                                                        ))}
+                                                        {t.lignes.length > 4 && <li>+ {t.lignes.length - 4} autre(s)</li>}
+                                                    </ul>
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <span className="ep4-nom"><span className="ep4-n">{i + 1}.</span> {t.produit_nom}</span>
+                                                    {mm && <span className="ep4-mm">{mm}</span>}
+                                                </>
+                                            )}
+                                        </div>
+                                        <div className="ep4-trx-qte">
+                                            {t.isLot ? <small>{versEntrepot(t) ? 'Envoi' : 'Panier'}</small> : <b>{libelleQuantite(t)}</b>}
+                                            {!t.isLot && libelleEquivalent(t) && <small>{libelleEquivalent(t)}</small>}
+                                        </div>
+                                    </div>
+                                    <div className="ep4-mvt-ligne">
+                                        <StatutBadge statut={t.statut} />
+                                        <span>{versEntrepot(t) ? 'Magasin → entrepôt' : 'Entrepôt → magasin'}</span>
+                                    </div>
+                                    <div className="ep4-mvt-note">
+                                        {t.magasin_nom || t.demandeur_nom}
+                                        {t.magasin_nom && t.demandeur_nom ? ` · ${t.demandeur_nom}` : ''}
+                                        {vueGlobale ? ` · ${t.entrepot_nom}` : ''}
+                                    </div>
+                                    {t.statut === 'refuse' && t.motif_refus && <div className="ep4-mvt-note">Motif : {t.motif_refus}</div>}
+                                    <div className="ep4-mvt-pied">
+                                        <span><span className="trx-num">{t.numero_transfert}</span> · {fmtDate(t.date_creation)}</span>
+                                    </div>
+                                    {(t.statut === 'valide' || t.statut === 'en_attente') && (
+                                        <div className="ep4-trx-actions">
+                                            {t.statut === 'valide' && (
+                                                <button className="trx-btn trx-btn--sm" onClick={() => setBon(t)}><FileText size={14} /> Bon</button>
+                                            )}
+                                            {t.statut === 'en_attente' && proprio(t) && (
+                                                <>
+                                                    <button className="trx-btn trx-btn--sm trx-btn--ok" onClick={() => setAction({ type: 'approuver', t })}><Check size={14} /> Approuver</button>
+                                                    <button className="trx-btn trx-btn--sm trx-btn--ko" onClick={() => setAction({ type: 'refuser', t })}><X size={14} /> Refuser</button>
+                                                </>
+                                            )}
+                                            {t.statut === 'en_attente' && !proprio(t) && (
+                                                <button className="trx-btn trx-btn--sm" onClick={() => setAction({ type: 'annuler', t })}><XCircle size={14} /> Annuler</button>
+                                            )}
+                                        </div>
+                                    )}
+                                </li>
+                            );
+                        })}
+                    </ol>
 
                     <div className="trx-pager">
                         <span>

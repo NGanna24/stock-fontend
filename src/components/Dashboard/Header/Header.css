@@ -527,7 +527,9 @@ body.dark-mode .hd-menu-item--logout:hover { background: rgba(220, 38, 38, 0.15)
   .hd-results { min-width: 0; }
   .hd-hints { display: none; }
 }
+.hd-menu-mobile { display: none; }
 @media (max-width: 768px) {
+  .hd-menu-mobile { display: flex; }
   .hd { height: 64px; padding: 0 12px; gap: 10px; }
   .hd-crumb { display: none; }
   .hd-search { flex: 1 1 auto; max-width: none; margin: 0; }

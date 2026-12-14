@@ -201,7 +201,7 @@ export default function ApercuEntrepot({ token, entrepotId, onGo, onError }) {
                                 {top_sorties.map((t, i) => (
                                     <tr key={t.id}>
                                         <td className="ep2-num">{i + 1}</td>
-                                        <td><b>{t.nom}</b>{t.marque && <div className="ep2-psub">{t.marque}</div>}</td>
+                                        <td><b>{t.nom}</b>{(t.marque || t.modele) && <div className="ep2-psub ep2-psub--mm">{[t.marque, t.modele].filter(Boolean).join(' · ')}</div>}</td>
                                         <td className="r"><b>{t.quantite.texte}</b></td>
                                     </tr>
                                 ))}

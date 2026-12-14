@@ -12,7 +12,7 @@ import { MENU_CONFIG, findMenuEntry } from "../Sidebar/Sidebar";
 import {
   Search, Bell, Moon, Sun, Settings, LayoutDashboard, TriangleAlert, ChevronDown,
   LogOut, User, Package, Receipt, ShoppingCart, ShoppingBasket, Truck, Users, Loader, X,
-  ArrowRight,
+  ArrowRight, Menu,
 } from "lucide-react";
 
 const isLocal =
@@ -424,6 +424,15 @@ const Header = () => {
   return (
     <>
       <header className="hd">
+        {/* Téléphone : ouvre le menu */}
+        <button
+          type="button"
+          className="hd-btn hd-menu-mobile"
+          onClick={() => window.dispatchEvent(new Event("miyo:menu-mobile"))}
+          aria-label="Ouvrir le menu"
+        >
+          <Menu size={20} />
+        </button>
         {/* Fil d'Ariane */}
         <div className="hd-crumb">
           {crumb ? (

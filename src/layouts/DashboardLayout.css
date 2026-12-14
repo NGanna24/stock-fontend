@@ -30,3 +30,8 @@
 
     background:#f5f7fb;
 }
+
+/* Téléphone : moins de marge autour des pages */
+@media (max-width: 768px){
+    .dashboard-content{ padding:14px 12px; }
+}

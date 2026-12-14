@@ -85,3 +85,7 @@
 .eg-h-date { flex: none; text-align: right; font-size: 12px; color: #475569; display: flex; flex-direction: column; }
 .eg-h-date small { color: #94a3b8; }
 @media (max-width: 480px) { .eg-actions { grid-template-columns: repeat(2, 1fr); } }
+.eg-fiche-tete p.eg-fiche-mm { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 5px; font-size: 14px; color: #334155; }
+.eg-fiche-mm b { color: #9a3412; font-weight: 700; }
+body.dark-mode .eg-fiche-mm { color: #cbd5e1; }
+body.dark-mode .eg-fiche-mm b { color: #fdba74; }

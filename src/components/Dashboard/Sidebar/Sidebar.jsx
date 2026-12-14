@@ -10,7 +10,7 @@ import {
   ClipboardList, Layers, AlertTriangle, CreditCard, BarChart3, TrendingUp, Banknote,
   Settings, PanelLeftClose, PanelLeftOpen, LogOut, Store, Ruler, Bot, User, Wallet, Calculator, History, BellRing,
   MapPin,
-  BookOpenCheck, ShieldCheck,
+  BookOpenCheck, ShieldCheck, X,
 } from "lucide-react";
 import ConfirmModal from "../../ConfirmModal/ConfirmModal";
 import Avatar from '../../UI/Avatar';
@@ -144,7 +144,9 @@ const Sidebar = () => {
   const [tip, setTip] = useState(null);
   const [logoFailed, setLogoFailed] = useState(false);
 
-  const collapsed = collapsedPref || isMobile;
+  // Téléphone : le menu est caché et s'ouvre en entier par le bouton du haut
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const collapsed = isMobile ? false : collapsedPref;
   const userSlug = user?.slug || "";
   const userRole = user?.role || "caissier";
   const userName = user?.fullname || "Utilisateur";
@@ -165,6 +167,21 @@ const Sidebar = () => {
     mq.addEventListener("change", onChange);
     return () => mq.removeEventListener("change", onChange);
   }, []);
+
+  // Bouton menu du Header (téléphone)
+  useEffect(() => {
+    const onToggle = () => setMobileOpen((v) => !v);
+    window.addEventListener("miyo:menu-mobile", onToggle);
+    return () => window.removeEventListener("miyo:menu-mobile", onToggle);
+  }, []);
+  // Fermé après chaque changement de page, ou en repassant sur grand écran
+  useEffect(() => { setMobileOpen(false); }, [location.pathname, isMobile]);
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    const onKey = (e) => { if (e.key === "Escape") setMobileOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mobileOpen]);
 
   // Compteur d'alertes : diffusé par le Header (évite un second appel réseau)
   useEffect(() => {
@@ -310,7 +327,12 @@ const Sidebar = () => {
 
   return (
     <>
-      <aside className={`sb ${collapsed ? "is-collapsed" : ""}`} aria-label="Navigation principale">
+      {isMobile && mobileOpen && <div className="sb-fond" onClick={() => setMobileOpen(false)} aria-hidden="true" />}
+      <aside
+        className={`sb ${collapsed ? "is-collapsed" : ""} ${isMobile ? "is-mobile" : ""} ${isMobile && mobileOpen ? "is-open" : ""}`}
+        aria-label="Navigation principale"
+        aria-hidden={isMobile && !mobileOpen ? true : undefined}
+      >
         <div className="sb-brand">
           <a href={dashboardHref} className="sb-logo" onClick={(e) => goTo(e, dashboardHref)} aria-label="Miyo — tableau de bord" {...tipHandlers("Miyo")}>
             <span className="sb-logo-tile">
@@ -327,6 +349,11 @@ const Sidebar = () => {
               </span>
             )}
           </a>
+          {isMobile && (
+            <button className="sb-collapse" onClick={() => setMobileOpen(false)} aria-label="Fermer le menu">
+              <X size={19} />
+            </button>
+          )}
           {!isMobile && (
             <button
               className="sb-collapse"

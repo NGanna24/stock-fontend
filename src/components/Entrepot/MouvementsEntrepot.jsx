@@ -107,7 +107,7 @@ export default function MouvementsEntrepot({ token, entrepotId, typeInitial = ''
             <div className="ep2-toolbar">
                 <div className="ep2-search">
                     <Search size={16} />
-                    <input type="text" placeholder="Rechercher un produit, une référence, un motif…" value={filtres.q}
+                    <input type="text" placeholder="Produit, marque, modèle, référence, motif…" value={filtres.q}
                            onChange={(e) => maj({ q: e.target.value })} />
                     {filtres.q && <button onClick={() => maj({ q: '' })} aria-label="Effacer la recherche"><X size={14} /></button>}
                 </div>
@@ -188,6 +188,29 @@ export default function MouvementsEntrepot({ token, entrepotId, typeInitial = ''
                             </tbody>
                         </table>
                     </div>
+
+                    {/* Téléphone : une carte par mouvement */}
+                    <ol className={`ep4-mvts ${loading ? 'is-loading' : ''}`}>
+                        {mouvements.map((m, i) => {
+                            const mm = [m.produit.marque, m.produit.modele].filter(Boolean).join(' · ');
+                            return (
+                                <li key={m.id} className="ep4-mvt">
+                                    <div className="ep4-mvt-haut">
+                                        <div className="ep4-mvt-prod">
+                                            <span className="ep4-nom"><span className="ep4-n">{decalage + i + 1}.</span> {m.produit.nom}</span>
+                                            {mm && <span className="ep4-mm">{mm}</span>}
+                                        </div>
+                                        <Variation m={m} />
+                                    </div>
+                                    <div className="ep4-mvt-ligne"><TypeTag m={m} /> <span>{fmtDate(m.date)}</span></div>
+                                    {(m.notes || m.lot) && <div className="ep4-mvt-note">{m.notes}{m.lot ? ` · Lot ${m.lot}` : ''}</div>}
+                                    <div className="ep4-mvt-pied">
+                                        Stock : {m.avant.texte} → <b>{m.apres.texte}</b>{m.auteur ? ` · par ${m.auteur}` : ''}
+                                    </div>
+                                </li>
+                            );
+                        })}
+                    </ol>
 
                     <div className="ep2-pager">
                         <span>{decalage + 1}–{Math.min(decalage + pag.limit, pag.total)} sur {pag.total}</span>

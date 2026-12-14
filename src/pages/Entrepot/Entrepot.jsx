@@ -999,7 +999,21 @@ function ModalImportEntrepot({ token, entrepot, onClose, onImported }) {
 /* ============================================================
    Composant principal
    ============================================================ */
+// Téléphone : le stock passe en cartes, les emplacements en liste déroulante
+const ECRAN_TEL = '(max-width: 640px)';
+function useEcranTel() {
+    const [tel, setTel] = useState(() => typeof window !== 'undefined' && window.matchMedia(ECRAN_TEL).matches);
+    useEffect(() => {
+        const mq = window.matchMedia(ECRAN_TEL);
+        const onChange = (e) => setTel(e.matches);
+        mq.addEventListener('change', onChange);
+        return () => mq.removeEventListener('change', onChange);
+    }, []);
+    return tel;
+}
+
 export default function Entrepot() {
+    const estTel = useEcranTel();
     const { token, entrepots: mesEntrepots, refreshEntrepots } = useUser();
     useDisableNumberScroll(true);
 
@@ -1478,8 +1492,11 @@ export default function Entrepot() {
                     <button type="button" className="ep3-pname" onClick={() => setFicheId(pid)} title="Voir la fiche du produit">
                         {p.nom}
                     </button>
+                    {(p.marque_nom || p.modele_nom) && (
+                        <div className="ep2-psub ep2-psub--mm">{[p.marque_nom, p.modele_nom].filter(Boolean).join(' · ')}</div>
+                    )}
                     <div className="ep2-psub">
-                        {[p.categorie_nom, p.marque_nom, p.modele_nom].filter(Boolean).join(' · ') || p.description || '—'}
+                        {p.categorie_nom || (!p.marque_nom && !p.modele_nom && (p.description || '—'))}
                     </div>
                     {/* Écran plus étroit : l'emplacement passe sous le nom */}
                     <div className="ep2-psub ep3-ou-sm"><EmplacementTexte p={p} sansZone={mode === 'ex' && dossierZone !== null && dossierZone !== '' && !searchQuery.trim()} /></div>
@@ -1556,7 +1573,69 @@ export default function Entrepot() {
         );
     };
 
-    const renderTable = (rows, offset, mode, cle) => (
+    // Carte produit (téléphone) : nom en entier, marque et modèle bien visibles
+    const renderCarte = (p, numero, mode) => {
+        const st = stockState(p);
+        const StIcon = st.icon;
+        const pid = getPid(p);
+        const parts = partiesQuantite(p, p.quantite_stock);
+        const prix = prixPrincipal(p);
+        const vide = num(p.quantite_stock) <= 0;
+        const marqueModele = [p.marque_nom, p.modele_nom].filter(Boolean).join(' · ');
+        return (
+            <li key={pid} className={`ep4-carte ${panier[pid] ? 'is-selected' : ''}`}>
+                <div className="ep4-carte-haut">
+                    <input
+                        type="checkbox"
+                        className="ep4-check"
+                        checked={!!panier[pid]}
+                        onChange={() => basculerPanier(pid)}
+                        disabled={vide}
+                        aria-label={`Ajouter ${p.nom} au panier de transfert`}
+                    />
+                    <button type="button" className="ep4-carte-corps" onClick={() => setFicheId(pid)} aria-label={`Fiche de ${p.nom}`}>
+                        <span className="ep4-nom"><span className="ep4-n">{numero}.</span> {p.nom}</span>
+                        {marqueModele
+                            ? <span className="ep4-mm">{marqueModele}</span>
+                            : <span className="ep4-mm ep4-mm--vide">Marque et modèle non renseignés</span>}
+                        <span className="ep4-ou">
+                            <MapPin size={12} />
+                            <EmplacementTexte p={p} sansZone={mode === 'ex' && dossierZone !== null && dossierZone !== '' && !searchQuery.trim()} />
+                        </span>
+                    </button>
+                    <div className="ep4-qte">
+                        {parts.map((x, i) => (
+                            <span key={i} className="ep4-qte-part"><b>{x.n.toLocaleString('fr-FR')}</b> {x.nom}</span>
+                        ))}
+                        {(st.key === 'low' || st.key === 'out') && (
+                            <span className={`ep2-badge ep2-badge--${st.key}`}><StIcon size={12} /> {st.label}</span>
+                        )}
+                    </div>
+                </div>
+                <div className="ep4-carte-bas">
+                    <span className="ep4-prix"><b>{formatPrice(prix.vente)}</b> / {prix.nom}</span>
+                    <div className="ep4-actions">
+                        <button className="ep2-ibtn ep2-ibtn--send" onClick={() => setProduitToTransfer(p)} disabled={vide}
+                                aria-label="Transférer vers mon magasin" title="Transférer">
+                            <Send size={16} />
+                        </button>
+                        <button className="ep2-ibtn" onClick={() => handleOpenEdit(p)} aria-label="Modifier le produit" title="Modifier">
+                            <Edit size={16} />
+                        </button>
+                        <button className="ep2-ibtn ep2-ibtn--danger" onClick={() => setProduitToDelete(p)} aria-label="Supprimer le produit" title="Supprimer">
+                            <Trash2 size={16} />
+                        </button>
+                    </div>
+                </div>
+            </li>
+        );
+    };
+
+    const renderTable = (rows, offset, mode, cle) => estTel ? (
+        <ol className="ep4-cartes" key={cle}>
+            {rows.map((p, idx) => renderCarte(p, offset + idx + 1, mode))}
+        </ol>
+    ) : (
         <div className="ep2-wrap" key={cle}>
             <table className="ep2-table">
                 {renderEntete(rows, offset, mode, cle)}
@@ -1630,8 +1709,8 @@ export default function Entrepot() {
                     <button className="ep2-btn" onClick={() => ouvrirMouvement('sortie')} title="Casse, perte, vente directe…">
                         <ArrowUpFromLine size={15} /> Sortie
                     </button>
-                    <button className="ep2-btn ep2-btn--primary" onClick={handleOpenAdd}>
-                        <Plus size={15} /> Ajouter un produit
+                    <button className="ep2-btn ep2-btn--primary ep3-ajout" onClick={handleOpenAdd} aria-label="Ajouter un produit" title="Ajouter un produit">
+                        <Plus size={15} /> <span className="ep3-ajout-txt">Ajouter un produit</span>
                     </button>
                     <div className="ep2-plus-actions" ref={menuPlusRef}>
                         <button type="button" className="ep2-icon-btn" aria-haspopup="menu" aria-expanded={menuPlus}
@@ -1783,7 +1862,8 @@ export default function Entrepot() {
                 const toutActif = !recherche && dossierZone === null && stockFilter === 'all';
                 return (
                     <div className="ex">
-                        {/* Arbre des emplacements */}
+                        {/* Arbre des emplacements (téléphone : liste déroulante au-dessus du stock) */}
+                        {!estTel && (
                         <nav className="ex-arbre" aria-label="Emplacements de l'entrepôt">
                             {dossier(toutActif, () => ouvrirDossier(null), (<>
                                 <Warehouse size={16} /><span className="ex-nom">Tout l'entrepôt</span><span className="ex-n">{stats.total}</span>
@@ -1838,9 +1918,50 @@ export default function Entrepot() {
                                 <Settings size={15} /> Gérer les emplacements
                             </button>
                         </nav>
+                        )}
 
                         {/* Contenu du dossier */}
                         <section className="ex-contenu" aria-label={titre}>
+                            {estTel && (() => {
+                                const valeur = recherche ? 'all'
+                                    : stockFilter !== 'all' ? stockFilter
+                                    : dossierZone === null ? 'all'
+                                    : dossierZone === '' ? 'nonrange'
+                                    : dossierRayon !== null ? `r:${dossierZone}\u0000${dossierRayon}` : `z:${dossierZone}`;
+                                const choisir = (v) => {
+                                    if (v === 'all') ouvrirDossier(null);
+                                    else if (v === 'low' || v === 'out') ouvrirDossier(null, null, v);
+                                    else if (v === 'nonrange') ouvrirDossier('');
+                                    else if (v.startsWith('z:')) ouvrirDossier(v.slice(2));
+                                    else if (v.startsWith('r:')) { const [z, r] = v.slice(2).split('\u0000'); ouvrirDossier(z, r); }
+                                };
+                                return (
+                                    <label className="ep4-lieu">
+                                        <Layers size={16} />
+                                        <select value={valeur} onChange={(e) => choisir(e.target.value)} aria-label="Afficher">
+                                            <option value="all">Tout l'entrepôt ({stats.total})</option>
+                                            {arbre.zones.length > 0 && (
+                                                <optgroup label="Emplacements">
+                                                    {arbre.zones.map((z) => (
+                                                        <React.Fragment key={z.nom}>
+                                                            <option value={`z:${z.nom}`}>{z.nom} ({z.n})</option>
+                                                            {z.rayons.map(([ry, n]) => (
+                                                                <option key={ry} value={`r:${z.nom}\u0000${ry}`}>{`\u00a0\u00a0\u00a0${z.nom} › ${ry} (${n})`}</option>
+                                                            ))}
+                                                        </React.Fragment>
+                                                    ))}
+                                                    {arbre.nonRanges > 0 && <option value="nonrange">Non rangé ({arbre.nonRanges})</option>}
+                                                </optgroup>
+                                            )}
+                                            <optgroup label="À surveiller">
+                                                <option value="low">Stock bas ({stats.low})</option>
+                                                <option value="out">Ruptures ({stats.out})</option>
+                                            </optgroup>
+                                        </select>
+                                        <ChevronDown size={16} className="ep4-lieu-chev" />
+                                    </label>
+                                );
+                            })()}
                             <div className="ex-tete">
                                 <div className="ex-tete-titre">
                                     {!recherche && dossierRayon !== null && (
@@ -1863,7 +1984,7 @@ export default function Entrepot() {
                                     <Search size={16} />
                                     <input
                                         type="text"
-                                        placeholder="Rechercher un produit dans tout l'entrepôt"
+                                        placeholder="Nom, marque, modèle…"
                                         value={searchQuery}
                                         onChange={(e) => setSearchQuery(e.target.value)}
                                         aria-label="Rechercher un produit"

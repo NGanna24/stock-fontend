@@ -44,7 +44,13 @@ export default function FicheProduitEntrepot({ token, entrepotId, produit: p, on
                 <header className="eg-fiche-tete">
                     <div>
                         <h3>{p.nom}</h3>
-                        <p>{[p.categorie_nom, p.marque_nom, p.modele_nom].filter(Boolean).join(' · ') || 'Sans catégorie'}</p>
+                        {(p.marque_nom || p.modele_nom) && (
+                            <p className="eg-fiche-mm">
+                                {p.marque_nom && <span>Marque : <b>{p.marque_nom}</b></span>}
+                                {p.modele_nom && <span>Modèle : <b>{p.modele_nom}</b></span>}
+                            </p>
+                        )}
+                        <p>{p.categorie_nom || 'Sans catégorie'}</p>
                     </div>
                     <button className="eg-fermer" onClick={onClose} aria-label="Fermer la fiche"><X size={18} /></button>
                 </header>

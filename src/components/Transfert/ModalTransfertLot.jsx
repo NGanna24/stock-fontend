@@ -102,7 +102,7 @@ export default function ModalTransfertLot({ token, entrepotId, produits, estProp
 
             <div className="tr-info">
                 {estProprietaire
-                    ? "Vous êtes propriétaire de l'entrepôt : les transferts sont appliqués immédiatement à votre catalogue."
+                    ? "Vous êtes propriétaire de l'entrepôt : validez ensuite le transfert dans l'onglet Transferts. Le stock passe alors dans votre catalogue et le bon de transfert est créé."
                     : "Une demande par produit : le stock est ajouté à VOTRE catalogue une fois chaque demande approuvée par le propriétaire."}
                 {' '}Si un produit identique existe déjà dans votre catalogue, il est alimenté ; sinon il est créé.
             </div>
@@ -118,6 +118,7 @@ export default function ModalTransfertLot({ token, entrepotId, produits, estProp
                             <span className="trl-n">{i + 1}</span>
                             <div className="trl-prod">
                                 <b>{p.nom}</b>
+                                {(p.marque_nom || p.modele_nom) && <small className="trl-mm">{[p.marque_nom, p.modele_nom].filter(Boolean).join(' · ')}</small>}
                                 <small>
                                     En stock : {decomposerQuantite(p, p.quantite_stock).texte}
                                     {decomposerQuantite(p, p.quantite_stock).enUnitesDeVente && ` (${fmtNum(p.quantite_stock)} ${p.unite_nom || ''})`}

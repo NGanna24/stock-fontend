@@ -365,10 +365,26 @@
 /* ---------- Responsive ---------- */
 @media (max-width: 1024px) { .sb:not(.is-collapsed) { width: 250px; } }
 @media (max-width: 768px) {
+  /* Téléphone : menu caché, ouvert en entier par le bouton du haut */
   .sb {
     position: fixed;
     left: 0; top: 0;
-    width: 76px;
+    z-index: 900;
+    width: min(300px, 86vw);
+    height: 100dvh;
+    transform: translateX(-105%);
+    visibility: hidden;
+    transition: transform 0.22s ease, visibility 0s linear 0.22s;
+  }
+  .sb.is-open {
+    transform: none;
+    visibility: visible;
+    transition: transform 0.22s ease;
+    box-shadow: 0 10px 40px rgba(15, 23, 42, 0.35);
+  }
+  .sb-fond {
+    position: fixed; inset: 0; z-index: 899;
+    background: rgba(15, 23, 42, 0.45);
   }
 }
 

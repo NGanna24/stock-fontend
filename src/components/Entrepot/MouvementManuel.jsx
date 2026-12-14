@@ -9,6 +9,7 @@ import React, { useMemo, useState } from 'react';
 import { AlertTriangle, ArrowDownToLine, ArrowUpFromLine, ChevronLeft, Loader, Search, Trash2, X, Box } from 'lucide-react';
 import TrModal, { fmtNum, decomposerQuantite } from '../Transfert/TrModal';
 import MouvementEntrepotService from '../../services/mouvementEntrepotService';
+import { correspondRecherche } from '../../utils/recherche';
 import '../Transfert/Transfert.css';
 import './EntrepotGestion.css';
 
@@ -53,7 +54,8 @@ export default function MouvementManuel({ token, entrepotId, sens, produits, ids
     const visibles = useMemo(() => {
         const t = norm(q.trim());
         if (!t) return proposes;
-        return proposes.filter((p) => norm([p.nom, p.marque_nom, p.modele_nom, p.categorie_nom, p.emplacement, p.rayon].filter(Boolean).join(' ')).includes(t));
+        // Chaque mot compte séparément : « amortisseur cg125 »
+        return proposes.filter((p) => correspondRecherche([p.nom, p.marque_nom, p.modele_nom, p.categorie_nom, p.emplacement, p.rayon], q));
     }, [proposes, q]);
     const nbChoisis = Object.keys(choix).length;
 
@@ -136,6 +138,7 @@ export default function MouvementManuel({ token, entrepotId, sens, produits, ids
                                 <span className="trl-n">{i + 1}</span>
                                 <div className="trl-prod">
                                     <b>{p.nom}</b>
+                                    {(p.marque_nom || p.modele_nom) && <small className="trl-mm">{[p.marque_nom, p.modele_nom].filter(Boolean).join(' · ')}</small>}
                                     <small>En stock : {decomposerQuantite(p, p.quantite_stock).texte}</small>
                                 </div>
                                 <select className="tr-input" value={l.id_unite_vente} onChange={(e) => maj(l.id, 'id_unite_vente', e.target.value)}
@@ -201,7 +204,7 @@ export default function MouvementManuel({ token, entrepotId, sens, produits, ids
                  )}>
             <div className="trx-search trp-search">
                 <Search size={15} />
-                <input type="text" placeholder="Rechercher un produit, une marque, un emplacement…" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
+                <input type="text" placeholder="Nom, marque, modèle, emplacement…" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
                 {q && <button className="trx-clear" onClick={() => setQ('')} aria-label="Effacer la recherche"><X size={14} /></button>}
             </div>
             {visibles.length === 0 ? (
@@ -216,7 +219,8 @@ export default function MouvementManuel({ token, entrepotId, sens, produits, ids
                             <input type="checkbox" checked={!!choix[p.id_produit_entrepot]} onChange={() => basculer(p.id_produit_entrepot)} />
                             <span className="trp-name">
                                 <strong>{p.nom}</strong>
-                                <small>{[p.marque_nom, p.modele_nom, [p.emplacement, p.rayon, p.etagere].filter(Boolean).join(' › ') || 'Non rangé'].filter(Boolean).join(' · ')}</small>
+                                {(p.marque_nom || p.modele_nom) && <small className="trl-mm">{[p.marque_nom, p.modele_nom].filter(Boolean).join(' · ')}</small>}
+                                <small>{[p.emplacement, p.rayon, p.etagere].filter(Boolean).join(' › ') || 'Non rangé'}</small>
                             </span>
                             <span className="trp-stock">{decomposerQuantite(p, p.quantite_stock).texte}</span>
                         </label>

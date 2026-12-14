@@ -87,7 +87,7 @@ export default function ModalTransfert({ token, entrepotId, produit, estPropriet
         <TrModal
             onClose={() => !saving && onClose()}
             title="Transférer vers mon magasin"
-            subtitle={produit.nom}
+            subtitle={[produit.nom, produit.marque_nom, produit.modele_nom].filter(Boolean).join(' · ')}
             footer={
                 <>
                     <button className="tr-btn" onClick={onClose} disabled={saving}>Annuler</button>

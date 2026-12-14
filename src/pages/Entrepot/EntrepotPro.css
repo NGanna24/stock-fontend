@@ -626,7 +626,7 @@ button.ep2-total:hover { border-color: var(--signal); background: var(--paper); 
 }
 .ep3-par-sm { display: none; }
 /* Écran moyen (menu latéral ouvert) : arbre plus étroit, colonnes resserrées */
-@media (max-width: 1180px) {
+@media (min-width: 981px) and (max-width: 1180px) {
     .ex { grid-template-columns: 200px minmax(0, 1fr); gap: 14px; }
 }
 @container (max-width: 560px) {
@@ -643,4 +643,97 @@ button.ep2-total:hover { border-color: var(--signal); background: var(--paper); 
     .ep2-table--mvt td.ep2-nowrap { white-space: normal; min-width: 84px; }
     .ep2-table--mvt .ep2-detail { min-width: 150px; }
     .ep2-table--mvt th, .ep2-table--mvt td { padding-left: 10px; padding-right: 10px; }
+}
+
+/* ================= Téléphone ================= */
+.ep4-lieu { display: none; }
+@media (max-width: 640px) {
+    .ep2-page { padding: 4px 0 110px; gap: 12px; }
+
+    /* En-tête compact : nom, puis une ligne de boutons */
+    .ep3-head { padding: 14px; gap: 12px; flex-direction: column; align-items: stretch; }
+    .ep3-id { gap: 10px; flex: none; }
+    .ep3-id .ep2-logo { width: 38px; height: 38px; }
+    .ep3-title h1 { font-size: 19px; }
+    .ep3-meta { font-size: 12.5px; gap: 4px 10px; }
+    .ep3-actions { display: flex; flex-wrap: nowrap; gap: 6px; width: 100%; }
+    .ep3-actions > .ep2-btn { flex: 1 1 0; min-width: 0; justify-content: center; padding-left: 8px; padding-right: 8px; height: 40px; }
+    .ep3-actions .ep3-ajout { flex: 0 0 40px; padding: 0; }
+    .ep3-ajout-txt { display: none; }
+    .ep3-actions .ep3-switch { height: 40px; padding: 0 8px; }
+    .ep3-actions .ep2-icon-btn { width: 40px; height: 40px; }
+    .ep3-menu-ent { min-width: min(300px, calc(100vw - 32px)); }
+
+    /* Onglets sur une ligne, à faire glisser */
+    .ep2-tabs {
+        flex-wrap: nowrap; width: 100%; overflow-x: auto; scrollbar-width: none;
+        -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity;
+    }
+    .ep2-tabs::-webkit-scrollbar { display: none; }
+    .ep2-tab { flex: none; white-space: nowrap; scroll-snap-align: start; padding: 8px 12px; }
+
+    /* Stock : emplacement en liste déroulante, puis les cartes */
+    .ex { display: block; }
+    .ex-contenu { padding: 12px; }
+    .ep4-lieu {
+        position: relative; display: flex; align-items: center; gap: 8px; margin-bottom: 10px;
+        padding: 0 12px; height: 44px; border: 1px solid var(--line-strong); border-radius: var(--radius);
+        background: var(--paper); color: var(--steel);
+    }
+    .ep4-lieu select {
+        flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; color: var(--ink);
+        font-size: 15px; font-weight: 600; appearance: none; -webkit-appearance: none; padding-right: 24px;
+    }
+    .ep4-lieu-chev { position: absolute; right: 12px; pointer-events: none; }
+    .ex-tete { flex-wrap: wrap; gap: 8px; }
+    .ex-tete-titre { flex: 1 1 100%; }
+    .ex-tete-titre h2 { display: none; }
+    .ex-tete-titre p { margin: 0; }
+    .ex-tete .ex-recherche { flex: 1 1 0; min-width: 0; }
+    .ex-tete .ex-recherche input { font-size: 15px; }
+    .ep2-pager { flex-wrap: wrap; gap: 8px; }
+
+    /* Mouvements : recherche en pleine largeur, puis les deux dates côte à côte */
+    .ep2-toolbar .ep2-search { flex: 1 1 100%; }
+    .ep2-toolbar .ep2-periode { flex: 1 1 0; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .ep2-toolbar .ep2-date { min-width: 0; width: auto; }
+    .ep2-toolbar .ep2-date input { min-width: 0; width: 100%; }
+    .ep2-mvt-tot, .ep2-totaux { gap: 8px; }
+    .ep2-page .ep2-sous-onglets { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .ep2-page .ep2-sous-onglets > button { flex: none; white-space: nowrap; }
+
+    /* Panier de transfert : bandeau en bas, sur toute la largeur */
+    .ep2-cart { left: 12px; right: 12px; bottom: 12px; transform: none; animation: none; max-width: none; flex-wrap: nowrap; gap: 10px; padding: 10px 10px 10px 14px; }
+    .ep2-cart > span { flex: 1; min-width: 0; line-height: 1.25; }
+    .ep2-cart-go { flex: none; height: 40px; }
+}
+
+.ep4-cartes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ep4-carte {
+    border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--paper);
+    padding: 10px 12px; display: flex; flex-direction: column; gap: 8px;
+}
+.ep4-carte.is-selected { border-color: var(--signal); background: var(--signal-tint); }
+.ep4-carte-haut { display: flex; align-items: flex-start; gap: 10px; }
+.ep4-check { margin-top: 3px; width: 18px; height: 18px; flex: none; accent-color: var(--signal); }
+.ep4-carte-corps {
+    flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding: 0; border: 0;
+    background: transparent; text-align: left; cursor: pointer; color: inherit; font: inherit;
+}
+.ep4-ou { display: flex; align-items: center; gap: 5px; font-size: 12.5px; color: var(--steel); }
+.ep4-ou svg { flex: none; }
+.ep4-qte { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; text-align: right; max-width: 40%; }
+.ep4-qte-part { font-size: 12.5px; color: var(--steel); white-space: nowrap; }
+.ep4-qte-part b { font-size: 16px; color: var(--ink); font-weight: 800; }
+.ep4-carte-bas { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.ep4-prix { font-size: 13px; color: var(--steel); }
+.ep4-prix b { color: var(--ink); font-size: 14px; }
+.ep4-actions { display: flex; gap: 4px; }
+.ep4-actions .ep2-ibtn { width: 36px; height: 36px; border: 1px solid var(--line); }
+
+/* Tablette : onglets sur une seule ligne, à faire glisser */
+@media (max-width: 900px) {
+    .ep2-tabs { flex-wrap: nowrap; width: 100%; overflow-x: auto; scrollbar-width: none; }
+    .ep2-tabs::-webkit-scrollbar { display: none; }
+    .ep2-tab { flex: none; white-space: nowrap; }
 }
