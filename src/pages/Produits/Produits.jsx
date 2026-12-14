@@ -18,6 +18,7 @@ import CommandeAchatService from "../../services/commandeAchatService";
 import ProduitEntrepotService from "../../services/produitEntrepotService";
 import { useUser } from "../../context/AuthContext";
 import SelectSearch from "../../components/SelectSearch/SelectSearch";
+import { creerReference } from "../../components/SelectSearch/creerReference";
 import StockSelector from "../../components/StockSelector/StockSelector";
 import StockInputWithSelector from "../../components/StockSelector/StockInputWithSelector";
 import ChoixEmplacement from "../../components/Emplacement/ChoixEmplacement";
@@ -1410,13 +1411,13 @@ const renderTable = () => (
                       </div>
                       <div className="pr-grid4">
                         <div className="pr-field">
-                          <SelectSearch options={categories} value={formData.id_categorie} onChange={handleInputChange} label="Catégorie" placeholder="Sélectionner..." optionLabel="nom" optionValue="id_categorie" name="id_categorie" disabled={saving} />
+                          <SelectSearch options={categories} value={formData.id_categorie} onChange={handleInputChange} label="Catégorie" placeholder="Sélectionner..." optionLabel="nom" optionValue="id_categorie" name="id_categorie" disabled={saving} onCreate={creerReference("categorie", token, setCategories)} />
                         </div>
                         <div className="pr-field">
-                          <SelectSearch options={marques} value={formData.id_marque} onChange={handleInputChange} label="Marque" placeholder="Sélectionner..." optionLabel="nom" optionValue="id_marque" name="id_marque" disabled={saving} />
+                          <SelectSearch options={marques} value={formData.id_marque} onChange={handleInputChange} label="Marque" placeholder="Sélectionner..." optionLabel="nom" optionValue="id_marque" name="id_marque" disabled={saving} onCreate={creerReference("marque", token, setMarques)} />
                         </div>
                         <div className="pr-field">
-                          <SelectSearch options={modeles} value={formData.id_modele} onChange={handleInputChange} label="Modèle" placeholder="Sélectionner..." optionLabel="nom" optionValue="id_modele" name="id_modele" disabled={saving} />
+                          <SelectSearch options={modeles} value={formData.id_modele} onChange={handleInputChange} label="Modèle" placeholder="Sélectionner..." optionLabel="nom" optionValue="id_modele" name="id_modele" disabled={saving} onCreate={creerReference("modele", token, setModeles)} />
                         </div>
                         <div className="pr-field">
                           <SelectSearch

@@ -11,6 +11,7 @@ import {
     usePagination, useToast, Toast, Modal, ModalHead, KV, nombre, pluriel,
 } from "../../components/UI/Vt";
 import "./Mouvements.css";
+import NomProduit, { nomEtModele } from "../../components/NomProduit/NomProduit";
 
 // ============================================================
 // CONSTANTES
@@ -104,7 +105,7 @@ const DetailModal = ({ m, onClose }) => (
         </ModalHead>
         <div className="vt-modal-body">
             <KV items={[
-                ["Produit", `${m.produit_nom || "-"}${m.marque_nom ? ` (${m.marque_nom})` : ""}`],
+                ["Produit", `${nomEtModele(m.produit_nom, m.modele_nom) || "-"}${m.marque_nom ? ` (${m.marque_nom})` : ""}`],
                 ["Quantité", (
                     <StockSelector idProduit={`mvt-modal-qte-${m.id_mouvement}`} stockBase={m.quantite}
                                    unitesVente={m.unites_vente || []} uniteBase={{ nom: m.unite_nom, symbole: m.unite_symbole }}
@@ -270,7 +271,7 @@ const Mouvements = () => {
                                 <tr key={m.id_mouvement}>
                                     <td>
                                         <button type="button" className="vt-link vt-cell-main" onClick={() => setSelected(m)}>
-                                            {m.produit_nom || "-"}
+                                            <NomProduit nom={m.produit_nom} modele={m.modele_nom} />
                                         </button>
                                         <div className="vt-cell-sub">{dateMouvement(m)}{m.utilisateur_nom ? ` · ${m.utilisateur_nom}` : ""}</div>
                                     </td>

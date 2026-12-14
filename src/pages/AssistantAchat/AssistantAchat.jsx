@@ -831,7 +831,7 @@ const AssistantAchat = () => {
                                         <div className="produit-info">
                                             <div className="produit-nom">
                                                 {t.produit_nom}
-                                                {t.marque_nom && <small> · {t.marque_nom}</small>}
+                                                {(t.marque_nom || t.modele_nom) && <small> · {[t.marque_nom, t.modele_nom].filter(Boolean).join(" · ")}</small>}
                                             </div>
                                             <div className="produit-meta">
                                                 <span className={`alerte-badge ${t.type_alerte}`}>
@@ -1000,7 +1000,7 @@ const AssistantAchat = () => {
                                                     <div className="produit-info">
                                                         <div className="produit-nom">
                                                             {p.produit_nom}
-                                                            {p.marque_nom && <small> · {p.marque_nom}</small>}
+                                                            {(p.marque_nom || p.modele_nom) && <small> · {[p.marque_nom, p.modele_nom].filter(Boolean).join(" · ")}</small>}
                                                         </div>
                                                         <div className="produit-meta">
                                                             <span className={`alerte-badge ${p.type_alerte}`}>

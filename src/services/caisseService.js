@@ -40,6 +40,11 @@ class CaisseService {
         return this._req(axios.put(API_URL.CAISSE.REGLAGE, { obligatoire }, { headers: this._headers(token) }), 'Réglage caisse');
     }
 
+    /** Heure à laquelle commence une nouvelle journée de caisse (0 à 12) */
+    static definirHeureJour(token, heure_jour) {
+        return this._req(axios.put(API_URL.CAISSE.REGLAGE, { heure_jour }, { headers: this._headers(token) }), 'Réglage caisse');
+    }
+
     static historique(token, filtres = {}) {
         const params = {};
         Object.entries(filtres).forEach(([k, v]) => { if (v) params[k] = v; });

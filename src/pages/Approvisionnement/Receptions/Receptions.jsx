@@ -19,6 +19,7 @@ import "./Receptions.css";
 import { peutFaire } from '../../../config/rolePermissions';
 
 import { exporterExcel } from "../../../utils/exportExcel";
+import NomProduit, { nomEtModele } from "../../../components/NomProduit/NomProduit";
 // ------------------------------------------------------------
 // Quantités en plusieurs unités : une ligne est commandée dans une unité
 // d'achat (ex. Carton ×12) ; on peut recevoir « 9 cartons + 6 pièces ».
@@ -325,6 +326,7 @@ const Receptions = () => {
             id_produit_magasin: l.id_produit || null,
             id_ligne_achat: l.id_ligne_achat || null,
             produit_nom: l.produit_nom || 'Produit inconnu',
+            modele_nom: l.modele_nom || '',
             produit_reference: l.reference || '',
             id_unite_vente: l.id_unite_vente || null,
             nom_unite_vente: l.nom_unite_vente || l.unite_vente_nom || l.unite_nom || 'Unité',
@@ -598,7 +600,7 @@ const Receptions = () => {
                 <ul>
                   {manquants.map((l, i) => (
                     <li key={i}>
-                      <strong>{l.produit_nom}</strong> : commandé <strong>{enUnites(baseCommandee(l), l)}</strong>, reçu <strong>{enUnites(l.quantite_totale_base, l)}</strong>
+                      <strong>{nomEtModele(l.produit_nom, l.modele_nom)}</strong> : commandé <strong>{enUnites(baseCommandee(l), l)}</strong>, reçu <strong>{enUnites(l.quantite_totale_base, l)}</strong>
                       <span style={{ color: '#b42318', marginLeft: '6px' }}>
                         (−{enUnites(baseCommandee(l) - l.quantite_totale_base, l)})
                       </span>
@@ -613,7 +615,7 @@ const Receptions = () => {
                 <ul>
                   {surplus.map((l, i) => (
                     <li key={i}>
-                      <strong>{l.produit_nom}</strong> : commandé <strong>{enUnites(baseCommandee(l), l)}</strong>, reçu <strong>{enUnites(l.quantite_totale_base, l)}</strong>
+                      <strong>{nomEtModele(l.produit_nom, l.modele_nom)}</strong> : commandé <strong>{enUnites(baseCommandee(l), l)}</strong>, reçu <strong>{enUnites(l.quantite_totale_base, l)}</strong>
                       <span style={{ color: '#175cd3', marginLeft: '6px' }}>
                         (+{enUnites(l.quantite_totale_base - baseCommandee(l), l)})
                       </span>
@@ -1116,7 +1118,7 @@ const Receptions = () => {
                     <td className="c-num" data-titre="N°">{index + 1}</td>
                     <td className="c-produit" data-titre="Produit">
                       <div className="rc-product">
-                        <strong>{ligne.produit_nom}</strong>
+                        <NomProduit fort nom={ligne.produit_nom} modele={ligne.modele_nom} />
                         {ligne.produit_reference && (
                           <span>Réf. {ligne.produit_reference}</span>
                         )}
@@ -1692,7 +1694,7 @@ const Receptions = () => {
                             return (
                               <tr key={index}>
                                 <td className="c-num" data-titre="N°">{index + 1}</td>
-                                <td data-titre="Produit"><strong>{ligne.produit_nom}</strong></td>
+                                <td data-titre="Produit"><NomProduit fort nom={ligne.produit_nom} modele={ligne.modele_nom} /></td>
                                 <td data-titre="Unité">
                                   {uniteLabel}
                                   {qteBase > 1 && <small className="rc-muted"> ×{qteBase}</small>}

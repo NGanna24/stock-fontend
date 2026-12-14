@@ -53,6 +53,7 @@ import CroissanceSA from "./pages/SuperAdmin/Console/Croissance";
 import JournalSA from "./pages/SuperAdmin/Console/Journal";
 import ReglagesSA from "./pages/SuperAdmin/Console/Reglages";
 import MonCompteSA from "./pages/SuperAdmin/Console/MonCompte";
+import MessagesSA from "./pages/SuperAdmin/Console/Messages";
 import { Vers, VersFichePatron, VersFicheMagasin } from "./pages/SuperAdmin/Console/commun";
 import { SuperAdminAuthProvider } from "./context/SuperAdminAuthContext";
 import SuperAdminLogin from "./pages/SuperAdmin/Auth/SuperAdminLogin";
@@ -137,6 +138,7 @@ function AppContent() {
     <Route path="argent"        element={<ArgentSA />} />
     <Route path="croissance"    element={<CroissanceSA />} />
     <Route path="journal"       element={<JournalSA />} />
+    <Route path="messages"      element={<MessagesSA />} />
     <Route path="reglages"      element={<ReglagesSA />} />
     <Route path="compte"        element={<MonCompteSA />} />
 

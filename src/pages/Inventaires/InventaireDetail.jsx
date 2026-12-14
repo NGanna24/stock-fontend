@@ -12,6 +12,7 @@ import {
 import { StatutInventaire, TYPES_INV } from "./Inventaires";
 import "./Inventaires.css";
 import { peutFaire } from '../../config/rolePermissions';
+import NomProduit from "../../components/NomProduit/NomProduit";
 
 // Quantité en nombre entier. Attention : la base renvoie les quantités au format « 487.00 ».
 // Avant, le point était retiré et « 487.00 » devenait 48 700 : après un enregistrement
@@ -271,7 +272,7 @@ const InventaireDetail = () => {
             const c = calcul(l);
             if (filtre === "ecarts" && c.ecart === 0) return false;
             if (filtre === "a_compter" && c.compte) return false;
-            if (q && !sansAccents(`${l.produit_nom} ${l.marque_nom || ""}`).includes(q)) return false;
+            if (q && !sansAccents(`${l.produit_nom} ${l.modele_nom || ""} ${l.marque_nom || ""}`).includes(q)) return false;
             return true;
         });
     }, [lignes, calcul, filtre, searchTerm]);
@@ -406,7 +407,7 @@ const InventaireDetail = () => {
                             return (
                                 <tr key={l.id_ligne} className={c.ecart !== 0 ? "inv-ligne-ecart" : undefined}>
                                     <td>
-                                        <div className="vt-cell-main vt-cell-main--plain">{l.produit_nom}</div>
+                                        <div className="vt-cell-main vt-cell-main--plain"><NomProduit nom={l.produit_nom} modele={l.modele_nom} /></div>
                                         <div className="vt-cell-sub">{[l.marque_nom, c.compte ? null : "pas encore compté"].filter(Boolean).join(" · ") || " "}</div>
                                     </td>
                                     <td>

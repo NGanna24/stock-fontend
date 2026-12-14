@@ -252,6 +252,8 @@ export const API_URL = {
         CLOTURER: (id) => `${BASE_URL}/api/caisse/${id}/cloturer`,
         HISTORIQUE: `${BASE_URL}/api/caisse/historique`,
         ONE: (id) => `${BASE_URL}/api/caisse/${id}`,
+        // Réglage du magasin : caisse obligatoire, heure du changement de jour
+        REGLAGE: `${BASE_URL}/api/caisse/reglage`,
     },
 
     // ==================== URLS DÉPENSES (frais de fonctionnement) ====================
@@ -644,6 +646,15 @@ TRANSFERT: {
 
         // Réglages de la plateforme (maintenance, annonce, application mobile)
         PLATEFORME: `${BASE_URL}/api/super-admin/plateforme`,
+        // Messages sur les téléphones : annonces, fêtes, bonjour du matin, rappel de caisse
+        MESSAGES: {
+            ANNONCES: `${BASE_URL}/api/super-admin/messages/annonces`,
+            ANNONCE: (id) => `${BASE_URL}/api/super-admin/messages/annonces/${id}`,
+            DESTINATAIRES: `${BASE_URL}/api/super-admin/messages/destinataires`,
+            FETES: `${BASE_URL}/api/super-admin/messages/fetes`,
+            FETE: (id) => `${BASE_URL}/api/super-admin/messages/fetes/${id}`,
+            REGLAGES: `${BASE_URL}/api/super-admin/messages/reglages`,
+        },
 
         // Abonnements des patrons (paiement validé à la main)
         ABONNEMENTS: {

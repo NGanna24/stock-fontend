@@ -6,6 +6,7 @@ import TrModal, { StatutBadge, fmtNum, fmtDate } from '../../components/Transfer
 import TransfertStockService from '../../services/transfertStockService';
 import { useUser } from '../../context/AuthContext';
 import '../../components/Transfert/Transfert.css';
+import { nomEtModele } from "../NomProduit/NomProduit";
 
 const FILTRES = [
     ['en_attente', 'À recevoir'],
@@ -80,7 +81,7 @@ function ModalValider({ token, transfert, onClose, onDone, onError }) {
             wide
             onClose={() => !saving && onClose()}
             title="Recevoir ce transfert"
-            subtitle={`${fmtNum(transfert.quantite_saisie)} ${transfert.nom_unite_vente} de « ${transfert.produit_nom} »`}
+            subtitle={`${fmtNum(transfert.quantite_saisie)} ${transfert.nom_unite_vente} de « ${nomEtModele(transfert.produit_nom, transfert.modele_nom)} »`}
             footer={
                 <>
                     <button className="tr-btn" onClick={onClose} disabled={saving}>Annuler</button>
@@ -190,7 +191,7 @@ function ModalRefuser({ token, transfert, onClose, onDone, onError }) {
         <TrModal
             onClose={() => !saving && onClose()}
             title="Refuser ce transfert ?"
-            subtitle={`« ${transfert.produit_nom} » retournera dans le stock de l'entrepôt.`}
+            subtitle={`« ${nomEtModele(transfert.produit_nom, transfert.modele_nom)} » retournera dans le stock de l'entrepôt.`}
             footer={
                 <>
                     <button className="tr-btn" onClick={onClose} disabled={saving}>Retour</button>

@@ -181,6 +181,7 @@ export default function ModalEnvoiEntrepot({ token, entrepots, entrepotInitial, 
                                 <span className="trl-n">{i + 1}</span>
                                 <div className="trl-prod">
                                     <b>{p.nom}</b>
+                                    {p.modele_nom && <small className="trl-mm">{p.modele_nom}</small>}
                                     <small>
                                         Magasin : {decomposerQuantite(p, p.quantite_stock).texte}
                                         {' · '}

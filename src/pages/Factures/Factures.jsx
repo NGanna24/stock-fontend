@@ -20,6 +20,7 @@ import "./Factures.css";
 import { hasAccess } from '../../config/rolePermissions';
 
 import { exporterCsvEnExcel } from "../../utils/exportExcel";
+import NomProduit from "../../components/NomProduit/NomProduit";
 // ============================================================
 // HELPERS
 // ============================================================
@@ -768,7 +769,7 @@ const Factures = () => {
                     <tbody>
                       {mapLignes(detail.lignes).map((l, idx) => (
                         <tr key={idx}>
-                          <td>{l.produit_nom}{l.marque_nom && <span className="vt-muted"> {l.marque_nom}</span>}</td>
+                          <td><NomProduit nom={l.produit_nom} modele={l.modele_nom} />{l.marque_nom && <span className="vt-muted"> {l.marque_nom}</span>}</td>
                           <td>{l.nom_unite_vente}{l.quantite_base > 1 && ` (${l.quantite_base})`}</td>
                           <td className="vt-td-right vt-num">{l.quantite}</td>
                           <td className="vt-td-right vt-num">{formatMontant(l.prix_vente)}</td>

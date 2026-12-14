@@ -10,6 +10,7 @@ import "../RapportVentes/RapportVentes.css";
 import "./RapportStocks.css";
 
 import { exporterCsvEnExcel } from "../../../utils/exportExcel";
+import NomProduit, { nomEtModele } from "../../../components/NomProduit/NomProduit";
 // ---------- Graphiques d'origine (gardés tels quels : vos clients les connaissent) ----------
 const formatMontant = fcfa;
 const formatMontantCourt = (value) => {
@@ -87,7 +88,7 @@ const RapportStocks = () => {
     const produitsFiltres = useMemo(() => {
         const q = sansAccents(recherche.trim());
         return produits.filter((p) => (!filtreEtat || (p.etat_stock || "normal") === filtreEtat)
-            && (!q || sansAccents([p.produit_nom, p.categorie_nom, p.marque_nom].filter(Boolean).join(" ")).includes(q)));
+            && (!q || sansAccents([p.produit_nom, p.modele_nom, p.categorie_nom, p.marque_nom].filter(Boolean).join(" ")).includes(q)));
     }, [produits, recherche, filtreEtat]);
 
     const margePotentielle = (Number(t.valeur_vente) || 0) - (Number(t.valeur_achat) || 0);
@@ -173,7 +174,7 @@ const RapportStocks = () => {
                                                     tick={{ fontSize: 11, fill: '#64748b' }}
                                                 />
                                                 <YAxis
-                                                    dataKey="produit_nom"
+                                                    dataKey={(d) => nomEtModele(d.produit_nom, d.modele_nom)}
                                                     type="category"
                                                     width={130}
                                                     tick={{ fontSize: 11, fill: '#64748b' }}
@@ -242,7 +243,7 @@ const RapportStocks = () => {
                                         return (
                                             <tr key={p.id_produit}>
                                                 <td>
-                                                    <div className="vt-cell-main vt-cell-main--plain">{p.produit_nom}</div>
+                                                    <div className="vt-cell-main vt-cell-main--plain"><NomProduit nom={p.produit_nom} modele={p.modele_nom} /></div>
                                                     <div className="vt-cell-sub">{[p.categorie_nom, p.marque_nom].filter(Boolean).join(" · ") || " "}</div>
                                                 </td>
                                                 <td><Qte p={p} valeur={p.quantite_stock} id={`rapport-${p.id_produit}`} /></td>
@@ -269,7 +270,7 @@ const RapportStocks = () => {
                                     const type = alertes.rupture?.includes(p) ? "rupture" : alertes.stock_bas?.includes(p) ? "stock_bas" : "surstock";
                                     return (
                                         <tr key={`${type}-${p.id_produit}`}>
-                                            <td><div className="vt-cell-main vt-cell-main--plain">{p.produit_nom}</div></td>
+                                            <td><div className="vt-cell-main vt-cell-main--plain"><NomProduit nom={p.produit_nom} modele={p.modele_nom} /></div></td>
                                             <td><Badge tone={ETATS[type].tone}>{ETATS[type].label}</Badge></td>
                                             <td><Qte p={{ ...p, etat_stock: type }} valeur={p.quantite_stock} id={`rapport-al-${type}-${p.id_produit}`} /></td>
                                             <td className="vt-muted vt-num">{type === "surstock" ? `max. ${nombre(p.quantite_maximale, 0)}` : `min. ${nombre(p.quantite_minimale, 0)}`}</td>
@@ -294,7 +295,7 @@ const RapportStocks = () => {
                                         return (
                                             <tr key={m.id_mouvement}>
                                                 <td>
-                                                    <div className="vt-cell-main vt-cell-main--plain">{m.produit_nom}</div>
+                                                    <div className="vt-cell-main vt-cell-main--plain"><NomProduit nom={m.produit_nom} modele={m.modele_nom} /></div>
                                                     <div className="vt-cell-sub">{m.date_formatee || dateFR(m.date_mouvement)}</div>
                                                 </td>
                                                 <td><Badge tone={tone}>{lib}</Badge></td>

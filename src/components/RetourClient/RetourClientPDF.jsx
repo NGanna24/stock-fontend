@@ -437,6 +437,9 @@ const RetourClientPDF = ({ data }) => {
                 >
                   <View style={styles.colProduit}>
                     <Text style={styles.tableCell}>{ligne.produit_nom || '-'}</Text>
+                    {ligne.modele_nom ? (
+                      <Text style={[styles.tableCell, { fontSize: 8, color: '#64748b' }]}>{ligne.modele_nom}</Text>
+                    ) : null}
                     {ligne.marque_nom && (
                       <Text style={[styles.tableCell, { fontSize: 8, color: '#64748b' }]}>
                         {ligne.marque_nom}

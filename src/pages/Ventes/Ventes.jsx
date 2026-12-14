@@ -16,6 +16,7 @@ import MagasinService from "../../services/magasinService";
 import ClientService from "../../services/clientService";
 import { PAYS_TELEPHONE, analyserTelephone, formaterTelephone, indicatifParDefaut } from "../../utils/telephone";
 import { useUser } from "../../context/AuthContext";
+import { useNavigate } from "react-router-dom";
 import ConfirmModal from "../../components/ConfirmModal/ConfirmModal";
 import FormatChoiceModal from '../../components/Facture/FormatChoiceModal';
 import EnvoiWhatsApp from '../../components/Facture/EnvoiWhatsApp';
@@ -31,6 +32,7 @@ import "./Ventes.css";
 import { hasAccess, peutFaire, remiseMax } from '../../config/rolePermissions';
 
 import { exporterExcel } from "../../utils/exportExcel";
+import NomProduit from "../../components/NomProduit/NomProduit";
 // ============================================================
 // HELPERS
 // ============================================================
@@ -438,6 +440,7 @@ const RowMenu = ({ commande, canPrint, canDelete, onPrint, onWhatsApp, onDelete 
 const Ventes = () => {
   const MODES_PAIEMENT = useModesPaiement();
   const { user, isAuthenticated } = useUser();
+  const navigate = useNavigate();
   const token = localStorage.getItem("token");
 
   // ---------- Données ----------
@@ -479,7 +482,7 @@ const Ventes = () => {
   const hl = useHorsLigne();
 
   // ---------- Caisse obligatoire avant de vendre (réglage du magasin, activé par défaut) ----------
-  const [caisse, setCaisse] = useState({ obligatoire: false, ouverte: true, fond: "" });
+  const [caisse, setCaisse] = useState({ obligatoire: false, ouverte: true, fond: "", aCloturer: false, jour: null });
   const [caisseModal, setCaisseModal] = useState(null); // null | { suite: 'nouvelle' | 'finaliser' }
   const [fondCaisse, setFondCaisse] = useState("");
   const [ouvertureCaisse, setOuvertureCaisse] = useState(false);
@@ -1068,6 +1071,9 @@ const Ventes = () => {
         obligatoire: d.obligatoire !== false,
         ouverte: !!d.session,
         fond: d.derniere_cloture ? String(Math.round(Number(d.derniere_cloture.fond_initial) || 0)) : "",
+        // Caisse d'un jour passé : à clôturer avant toute vente d'aujourd'hui
+        aCloturer: !!d.session?.a_cloturer,
+        jour: d.session?.jour_caisse || null,
       };
       setCaisse(etat);
       return etat;
@@ -1078,7 +1084,16 @@ const Ventes = () => {
 
   useEffect(() => { chargerCaisse(); }, [chargerCaisse]);
 
-  const caisseBloque = caisse.obligatoire && !caisse.ouverte && !estHorsLigne();
+  const caisseBloque = ((caisse.obligatoire && !caisse.ouverte) || caisse.aCloturer) && !estHorsLigne();
+  const jourCaisse = caisse.jour ? caisse.jour.split("-").reverse().slice(0, 2).join("/") : "d'hier";
+  const allerClotureCaisse = () => navigate(`/${user?.slug}/caisse`);
+  // Caisse d'hier encore ouverte : on la clôture d'abord (page Caisse)
+  const exigerCaisseDuJour = (etat) => {
+    if (!etat?.aCloturer || estHorsLigne()) return false;
+    showToast(`Clôturez d'abord la caisse du ${etat.jour ? etat.jour.split("-").reverse().slice(0, 2).join("/") : "jour précédent"}.`, "warning");
+    allerClotureCaisse();
+    return true;
+  };
 
   const demanderOuvertureCaisse = (suite = null, fond = caisse.fond) => {
     setFondCaisse(fond || "");
@@ -1113,7 +1128,8 @@ const Ventes = () => {
 
   // « Nouvelle vente » : on vérifie d'abord que la caisse est ouverte
   const handleAdd = async () => {
-    const etat = caisseBloque ? await chargerCaisse() : caisse;
+    const etat = await chargerCaisse() || caisse;
+    if (exigerCaisseDuJour(etat)) return;
     if (etat && etat.obligatoire && !etat.ouverte && !estHorsLigne()) {
       demanderOuvertureCaisse("nouvelle", etat.fond);
       return;
@@ -1232,7 +1248,8 @@ const Ventes = () => {
       showToast("Terminez ou mettez en attente la vente ouverte avant d'en reprendre une autre.", "warning");
       return;
     }
-    const etat = caisseBloque ? await chargerCaisse() : caisse;
+    const etat = await chargerCaisse() || caisse;
+    if (exigerCaisseDuJour(etat)) { setShowAttente(false); return; }
     if (etat && etat.obligatoire && !etat.ouverte && !estHorsLigne()) {
       setShowAttente(false);
       demanderOuvertureCaisse(null, etat.fond);
@@ -1515,6 +1532,12 @@ const Ventes = () => {
       loadProduits();
     } catch (err) {
       console.error("Finaliser error:", err);
+      if (err.code === "CAISSE_A_CLOTURER") {
+        // Le jour a changé pendant la vente : le panier reste ouvert, on clôture d'abord la caisse d'hier
+        await chargerCaisse();
+        showToast(err.message, "warning");
+        return;
+      }
       if (err.code === "CAISSE_FERMEE") {
         // Caisse fermée entre-temps : on garde le panier et on propose de l'ouvrir
         const etat = await chargerCaisse();
@@ -2108,7 +2131,15 @@ const renderListView = () => (
       </header>
 
       {/* ---------- Caisse fermée : ventes bloquées ---------- */}
-      {caisseBloque && (
+      {caisseBloque && (caisse.aCloturer ? (
+        <div className="vt-error vt-caisse-fermee" role="alert">
+          <Lock size={16} />
+          <span><strong>La caisse du {jourCaisse} n'est pas clôturée.</strong> Comptez le tiroir et clôturez-la, puis ouvrez la caisse d'aujourd'hui pour vendre.</span>
+          <button type="button" className="vt-btn vt-btn--primary vt-btn--sm" onClick={allerClotureCaisse}>
+            Clôturer la caisse
+          </button>
+        </div>
+      ) : (
         <div className="vt-error vt-caisse-fermee" role="alert">
           <Lock size={16} />
           <span><strong>La caisse n'est pas ouverte.</strong> Ouvrez-la pour pouvoir enregistrer des ventes.</span>
@@ -2116,7 +2147,7 @@ const renderListView = () => (
             Ouvrir la caisse
           </button>
         </div>
-      )}
+      ))}
 
       {/* ---------- Chiffre d'affaires ---------- */}
       <section className="vt-overview" aria-label="Synthèse des ventes">
@@ -2984,7 +3015,7 @@ const renderListView = () => (
                 <tbody>
                   {factureGeneree.lignes?.map((ligne, index) => (
                     <tr key={index}>
-                      <td>{ligne.produit_nom}</td>
+                      <td><NomProduit nom={ligne.produit_nom} modele={ligne.modele_nom} /></td>
                       <td>
                         {ligne.nom_unite_vente || ligne.unite_nom || "Unité"}
                         {ligne.quantite_base > 1 && ` (${ligne.quantite_base})`}
@@ -3164,7 +3195,7 @@ const renderListView = () => (
                       {selectedCommande.lignes.map((ligne, index) => (
                         <tr key={index}>
                           <td>
-                            {ligne.produit_nom}
+                            <NomProduit nom={ligne.produit_nom} modele={ligne.modele_nom} />
                             {ligne.marque_nom && <span className="vt-muted"> {ligne.marque_nom}</span>}
                           </td>
                           <td>

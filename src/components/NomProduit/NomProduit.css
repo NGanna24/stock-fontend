@@ -1,0 +1,8 @@
+.np { display: inline-flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.np-nom { overflow-wrap: anywhere; }
+.np-modele {
+  font-size: 0.82em;
+  font-weight: 600;
+  color: var(--miyo-primary-dark, #9a3412);
+  overflow-wrap: anywhere;
+}

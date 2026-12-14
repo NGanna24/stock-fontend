@@ -182,12 +182,28 @@ export default function Parametres() {
   // ---------- Caisse obligatoire avant de vendre (patron) ----------
   const [caisseObligatoire, setCaisseObligatoire] = useState(null);
   const [caisseEnvoi, setCaisseEnvoi] = useState(false);
+  const [heureJour, setHeureJour] = useState(5);
   useEffect(() => {
     if (!estPatron) return;
     CaisseService.reglage(localStorage.getItem('token'))
-      .then((r) => setCaisseObligatoire(r?.data?.obligatoire !== false))
+      .then((r) => {
+        setCaisseObligatoire(r?.data?.obligatoire !== false);
+        if (Number.isInteger(r?.data?.heure_jour)) setHeureJour(r.data.heure_jour);
+      })
       .catch(() => setCaisseObligatoire(true));
   }, [estPatron]);
+  const changerHeureJour = async (h) => {
+    setCaisseEnvoi(true);
+    try {
+      const r = await CaisseService.definirHeureJour(localStorage.getItem('token'), h);
+      setHeureJour(r?.data?.heure_jour ?? h);
+      afficherToast(r?.message || 'Réglage enregistré', 'success');
+    } catch (e) {
+      afficherToast(e.message || 'Enregistrement impossible', 'error');
+    } finally {
+      setCaisseEnvoi(false);
+    }
+  };
   const changerCaisseObligatoire = async (oui) => {
     setCaisseEnvoi(true);
     try {
@@ -563,6 +579,23 @@ export default function Parametres() {
                       label="Obliger l'ouverture de la caisse avant de vendre"
                     />
                   )}
+              </Ligne>
+              <Ligne
+                titre="Heure du changement de jour"
+                aide="À partir de cette heure, la caisse de la veille doit être comptée et clôturée avant la première vente. Choisissez une heure où la boutique est fermée."
+                htmlFor="caisse-heure-jour"
+              >
+                <select
+                  id="caisse-heure-jour"
+                  className="vt-input pr-select"
+                  value={heureJour}
+                  disabled={caisseEnvoi || caisseObligatoire === null}
+                  onChange={(e) => changerHeureJour(parseInt(e.target.value, 10))}
+                >
+                  {Array.from({ length: 13 }, (_, h) => (
+                    <option key={h} value={h}>{h === 0 ? 'Minuit' : `${h} h du matin`}</option>
+                  ))}
+                </select>
               </Ligne>
             </Section>
           )}

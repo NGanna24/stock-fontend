@@ -1,6 +1,6 @@
 // components/SelectSearch/SelectSearch.jsx
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { Search, X, ChevronDown, Check } from 'lucide-react';
+import { Search, X, ChevronDown, Check, Plus, Loader2 } from 'lucide-react';
 import './SelectSearch.css';
 
 const SelectSearch = ({
@@ -19,9 +19,14 @@ const SelectSearch = ({
   noOptionsMessage = "Aucun résultat",
   initialLimit = 15,
   searchThreshold = 1,
+  // Ajout sur place : (nom) => Promise<option créée>. Affiche « Ajouter « … » »
+  onCreate = null,
+  createLabel = 'Ajouter',
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState(null);
   const wrapperRef = useRef(null);
 
   // Fonction de recherche avec score de pertinence
@@ -83,12 +88,34 @@ const SelectSearch = ({
     return filtered.map(item => item.option);
   }, [options, searchTerm, initialLimit, searchThreshold, optionLabel]);
 
+  // Le nom tapé existe-t-il déjà (sans tenir compte des accents ni des majuscules) ?
+  const sansAccent = (t) => String(t || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const nomTape = searchTerm.trim();
+  const existeDeja = !!nomTape && options.some((opt) => sansAccent(typeof opt === 'string' ? opt : opt[optionLabel]) === sansAccent(nomTape));
+  const peutCreer = !!onCreate && !!nomTape && !existeDeja;
+
+  const handleCreate = async (e) => {
+    e?.stopPropagation?.();
+    if (!peutCreer || creating) return;
+    setCreating(true);
+    setCreateError(null);
+    try {
+      const cree = await onCreate(nomTape);
+      if (cree) handleSelect(cree);
+    } catch (err) {
+      setCreateError(err?.message || "L'ajout n'a pas marché");
+    } finally {
+      setCreating(false);
+    }
+  };
+
   // Sélectionner une option
   const handleSelect = (opt) => {
     const val = typeof opt === 'string' ? opt : opt[optionValue];
     onChange({ target: { value: val, name: name || 'select' } });
     setIsOpen(false);
     setSearchTerm('');
+    setCreateError(null);
   };
 
   // Fermer le dropdown quand on clique ailleurs
@@ -137,10 +164,17 @@ const SelectSearch = ({
             <input
               type="text"
               className="select-search-input"
-              placeholder={`Rechercher parmi ${options.length} éléments...`}
+              placeholder={onCreate ? 'Rechercher ou taper un nouveau nom…' : `Rechercher parmi ${options.length} éléments...`}
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(e) => { setSearchTerm(e.target.value); setCreateError(null); }}
               onClick={(e) => e.stopPropagation()}
+              onKeyDown={(e) => {
+                // Entrée : ajoute le nom tapé s'il n'existe pas encore
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  if (peutCreer) handleCreate(e);
+                }
+              }}
               autoFocus
             />
             {searchTerm && (
@@ -157,7 +191,21 @@ const SelectSearch = ({
           </div>
 
           <div className="select-search-options">
-            {getFilteredOptions.length === 0 ? (
+            {onCreate && !nomTape && (
+              <div className="select-create-hint">Absent de la liste ? Tapez son nom pour l'ajouter.</div>
+            )}
+            {peutCreer && (
+              <div
+                className={`select-option select-create ${creating ? 'is-busy' : ''}`}
+                onClick={handleCreate}
+                role="button"
+              >
+                {creating ? <Loader2 size={16} className="select-create-spin" /> : <Plus size={16} />}
+                <span className="option-label">{createLabel} « {nomTape} »</span>
+              </div>
+            )}
+            {createError && <div className="select-create-error">{createError}</div>}
+            {getFilteredOptions.length === 0 && peutCreer ? null : getFilteredOptions.length === 0 ? (
               <div className="no-options">
                 <span>Aucun résultat pour "{searchTerm}"</span>
                 <span className="no-options-hint">Essayez un autre terme</span>

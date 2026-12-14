@@ -19,6 +19,7 @@ import StockInputWithSelector from "../../components/StockSelector/StockInputWit
 import { peutFaire } from '../../config/rolePermissions';
 
 import { exporterExcel } from "../../utils/exportExcel";
+import NomProduit from "../../components/NomProduit/NomProduit";
 // Quantité en unité de base affichée dans les unités du produit : « 2 Cartons 3 Pièces »
 const plurielU = (n, mot) => (n > 1 && !/[sxz]$/i.test(mot) ? `${mot}s` : mot);
 const enUnites = (base, produit) => {
@@ -733,7 +734,7 @@ const RetoursFournisseurs = () => {
                                          onChange={() => toggleProduit(p.id_produit)} aria-label={`Renvoyer ${p.nom}`} />
                                 </td>
                                 <td>
-                                  <strong>{p.nom}</strong>
+                                  <NomProduit fort nom={p.nom} modele={p.modele_nom} />
                                   {p.unite_symbole && <span className="vt-muted"> · {p.unite_symbole}</span>}
                                   {p.quantite_deja_retournee > 0 && (
                                     <div className="vt-cell-sub">Déjà renvoyé : {p.quantite_deja_retournee}</div>
@@ -839,7 +840,7 @@ const RetoursFournisseurs = () => {
                   <tbody>
                     {selectedRetour.lignes.map((l, i) => (
                       <tr key={i}>
-                        <td>{l.produit_nom}</td>
+                        <td><NomProduit nom={l.produit_nom} modele={l.modele_nom} /></td>
                         <td className="vt-right vt-num">{nombre(l.quantite)} {l.unite_symbole || ''}</td>
                         <td className="vt-right vt-num">{formatMontant(l.prix_achat)}</td>
                         <td className="vt-right vt-num">{formatMontant(l.montant_total || (l.quantite * l.prix_achat))}</td>

@@ -5,7 +5,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { useSuperAdmin } from "../../../context/SuperAdminAuthContext";
 import {
   ChevronDown, PanelLeftClose, PanelLeftOpen, LogOut,
-  Sun, Users, Wallet, TrendingUp, ScrollText, Settings, Lock
+  Sun, Users, Wallet, TrendingUp, ScrollText, Settings, Lock, Megaphone
 } from "lucide-react";
 import ConfirmModal from "../../ConfirmModal/ConfirmModal";
 import SuiviAdminService from "../../../services/superAdmin/suiviAdminService";
@@ -22,6 +22,7 @@ export const SUPER_ADMIN_MENU = [
       { id: "sa-patrons",    title: "Patrons",     icon: Users,      path: "/patrons" },
       { id: "sa-argent",     title: "Argent",      icon: Wallet,     path: "/argent" },
       { id: "sa-croissance", title: "Croissance",  icon: TrendingUp, path: "/croissance" },
+      { id: "sa-messages",   title: "Messages",    icon: Megaphone,  path: "/messages" },
       { id: "sa-journal",    title: "Journal",     icon: ScrollText, path: "/journal" },
     ],
   },

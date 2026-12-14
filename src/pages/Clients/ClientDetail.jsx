@@ -21,6 +21,7 @@ import { useUser } from '../../context/AuthContext';
 import '../Ventes/Ventes.css';
 import './Clients.css';
 import { peutFaire } from '../../config/rolePermissions';
+import NomProduit from "../../components/NomProduit/NomProduit";
 
 const NBSP = ' ';
 const fm = (v) => `${Number(v) < 0 ? '−' : ''}${Math.round(Math.abs(Number(v) || 0)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, NBSP)}${NBSP}FCFA`;
@@ -421,7 +422,7 @@ export default function ClientDetail() {
               <ol className="cl-liste">
                 {fiche.produits.slice(0, 6).map((p) => (
                   <li key={p.id_produit}>
-                    <span><strong>{p.nom}</strong><em className="vt-cell-sub">{p.quantite} {p.unite || ''} · {p.nb_ventes} fois</em></span>
+                    <span><NomProduit fort nom={p.nom} modele={p.modele_nom} /><em className="vt-cell-sub">{p.quantite} {p.unite || ''} · {p.nb_ventes} fois</em></span>
                     <span className="vt-num">{fm(p.montant)}</span>
                   </li>
                 ))}

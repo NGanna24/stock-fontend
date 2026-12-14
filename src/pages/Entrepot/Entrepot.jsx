@@ -24,6 +24,7 @@ import ModeleService from '../../services/modeleService';
 import UniteService from '../../services/uniteService';
 import FournisseurService from '../../services/fournisseurService';
 import SelectSearch from '../../components/SelectSearch/SelectSearch';
+import { creerReference } from '../../components/SelectSearch/creerReference';
 import StockInputWithSelector from '../../components/StockSelector/StockInputWithSelector';
 import ConfirmModal from '../../components/ConfirmModal/ConfirmModal';
 import ModalTransfert from '../../components/Transfert/ModalTransfert';
@@ -787,9 +788,9 @@ function ModalAddProduit({ token, entrepotId, produit, onClose, onAdded, onError
                                         />
                                     </div>
                                     <div className="ep-grid4">
-                                        <SelectSearch options={categories} value={formData.id_categorie} onChange={handleInputChange} label="Catégorie" placeholder="Sélectionner..." optionLabel="nom" optionValue="id_categorie" name="id_categorie" disabled={saving} />
-                                        <SelectSearch options={marques} value={formData.id_marque} onChange={handleInputChange} label="Marque" placeholder="Sélectionner..." optionLabel="nom" optionValue="id_marque" name="id_marque" disabled={saving} />
-                                        <SelectSearch options={modeles} value={formData.id_modele} onChange={handleInputChange} label="Modèle" placeholder="Sélectionner..." optionLabel="nom" optionValue="id_modele" name="id_modele" disabled={saving} />
+                                        <SelectSearch options={categories} value={formData.id_categorie} onChange={handleInputChange} label="Catégorie" placeholder="Sélectionner..." optionLabel="nom" optionValue="id_categorie" name="id_categorie" disabled={saving} onCreate={creerReference("categorie", token, setCategories)} />
+                                        <SelectSearch options={marques} value={formData.id_marque} onChange={handleInputChange} label="Marque" placeholder="Sélectionner..." optionLabel="nom" optionValue="id_marque" name="id_marque" disabled={saving} onCreate={creerReference("marque", token, setMarques)} />
+                                        <SelectSearch options={modeles} value={formData.id_modele} onChange={handleInputChange} label="Modèle" placeholder="Sélectionner..." optionLabel="nom" optionValue="id_modele" name="id_modele" disabled={saving} onCreate={creerReference("modele", token, setModeles)} />
                                         <SelectSearch
                                             options={unites}
                                             value={formData.id_unite}

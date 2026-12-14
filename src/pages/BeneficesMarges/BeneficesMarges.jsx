@@ -11,6 +11,7 @@ import "../Rapports/RapportVentes/RapportVentes.css";
 import "./BeneficesMarges.css";
 
 import { exporterCsvEnExcel } from "../../utils/exportExcel";
+import NomProduit, { nomEtModele } from "../../components/NomProduit/NomProduit";
 // ---------- Graphiques d'origine (gardés tels quels : vos clients les connaissent) ----------
 const formatMontant = fcfa;
 const formatMontantCourt = (value) => {
@@ -102,7 +103,7 @@ const BeneficesMarges = () => {
     const produitsFiltres = useMemo(() => {
         const q = sansAccents(recherche.trim());
         if (!q) return parProduit;
-        return parProduit.filter((p) => sansAccents([p.produit_nom, p.categorie_nom, p.marque_nom].filter(Boolean).join(" ")).includes(q));
+        return parProduit.filter((p) => sansAccents([p.produit_nom, p.modele_nom, p.categorie_nom, p.marque_nom].filter(Boolean).join(" ")).includes(q));
     }, [parProduit, recherche]);
 
     const qte = (row, id) => (
@@ -295,7 +296,7 @@ const BeneficesMarges = () => {
                                                     tick={{ fontSize: 11, fill: '#64748b' }}
                                                 />
                                                 <YAxis
-                                                    dataKey="produit_nom"
+                                                    dataKey={(d) => nomEtModele(d.produit_nom, d.modele_nom)}
                                                     type="category"
                                                     width={140}
                                                     tick={{ fontSize: 11, fill: '#64748b' }}
@@ -334,7 +335,7 @@ const BeneficesMarges = () => {
                                     {produitsFiltres.map((p) => (
                                         <tr key={p.id_produit}>
                                             <td>
-                                                <div className="vt-cell-main vt-cell-main--plain">{p.produit_nom}</div>
+                                                <div className="vt-cell-main vt-cell-main--plain"><NomProduit nom={p.produit_nom} modele={p.modele_nom} /></div>
                                                 <div className="vt-cell-sub">{[p.categorie_nom, p.marque_nom].filter(Boolean).join(" · ") || " "}</div>
                                             </td>
                                             <td>{qte(p, `benefice-${p.id_produit}`)}</td>
@@ -412,7 +413,7 @@ const BeneficesMarges = () => {
                                 {rentables.map((p, i) => (
                                     <tr key={p.id_produit}>
                                         <td>
-                                            <div className="vt-cell-main vt-cell-main--plain">{p.produit_nom}</div>
+                                            <div className="vt-cell-main vt-cell-main--plain"><NomProduit nom={p.produit_nom} modele={p.modele_nom} /></div>
                                             <div className="vt-cell-sub">{p.marque_nom || " "}</div>
                                         </td>
                                         <td className="vt-td-right rp-hide">

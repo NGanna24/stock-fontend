@@ -18,6 +18,7 @@ import DashboardService from "../../services/DashboardService";
 import { useUser } from "../../context/AuthContext";
 import { hasAccess, usePermissions } from "../../config/rolePermissions";
 import "./Dashboard.css";
+import NomProduit, { nomEtModele } from "../../components/NomProduit/NomProduit";
 
 /* ============================================================
    CONSTANTES & UTILITAIRES
@@ -525,8 +526,8 @@ const Dashboard = () => {
                 <span className={`db-rank db-rank--${i + 1}`}>{i + 1}</span>
                 <div className="db-top-main">
                   <div className="db-top-line">
-                    <strong title={p.produit_nom}>{p.produit_nom}</strong>
-                    {p.marque_nom && <small>{p.marque_nom}</small>}
+                    <strong title={nomEtModele(p.produit_nom, p.modele_nom)}>{p.produit_nom}</strong>
+                    {(p.marque_nom || p.modele_nom) && <small>{[p.marque_nom, p.modele_nom].filter(Boolean).join(" · ")}</small>}
                   </div>
                   <div className="db-top-bar" aria-hidden="true"><i style={{ width: `${Math.max(3, (num(p.chiffre_affaires) / maxCA) * 100)}%` }} /></div>
                 </div>
@@ -565,7 +566,7 @@ const Dashboard = () => {
                     <button className="db-row" onClick={() => go("/mouvements")}>
                       <span className={`db-tile db-tile--${cfg.tone}`}><Icon size={17} /></span>
                       <span className="db-row-main">
-                        <strong>{m.produit_nom}</strong>
+                        <NomProduit fort nom={m.produit_nom} modele={m.modele_nom} />
                         <span className="db-row-sub">
                           <span className="db-row-type">{cfg.label}</span>
                           <StockSelector

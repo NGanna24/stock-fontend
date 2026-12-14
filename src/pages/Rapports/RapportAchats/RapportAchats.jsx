@@ -9,6 +9,7 @@ import { Page, PageHead, ErrorBar, Empty, Badge, Periode, Onglets, Chiffres, Car
 import "../RapportVentes/RapportVentes.css";
 
 import { exporterCsvEnExcel } from "../../../utils/exportExcel";
+import NomProduit, { nomEtModele } from "../../../components/NomProduit/NomProduit";
 // ---------- Graphiques d'origine (gardés tels quels : vos clients les connaissent) ----------
 const formatMontant = fcfa;
 const formatMontantCourt = (value) => {
@@ -213,7 +214,7 @@ const RapportAchats = () => {
                                                 tick={{ fontSize: 11, fill: '#64748b' }}
                                             />
                                             <YAxis
-                                                dataKey="produit_nom"
+                                                dataKey={(d) => nomEtModele(d.produit_nom, d.modele_nom)}
                                                 type="category"
                                                 width={150}
                                                 tick={{ fontSize: 11, fill: '#64748b' }}
@@ -246,7 +247,7 @@ const RapportAchats = () => {
                                 {parProduit.map((p, i) => (
                                     <tr key={p.id_produit}>
                                         <td>
-                                            <div className="vt-cell-main vt-cell-main--plain">{p.produit_nom}</div>
+                                            <div className="vt-cell-main vt-cell-main--plain"><NomProduit nom={p.produit_nom} modele={p.modele_nom} /></div>
                                             <div className="vt-cell-sub">{[p.marque_nom, p.categorie_nom].filter(Boolean).join(" · ") || " "}</div>
                                         </td>
                                         <td>

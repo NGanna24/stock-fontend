@@ -1,13 +1,14 @@
 // pages/SuperAdmin/Suivi/Audit.jsx
 // Journal d'audit : tout ce qui a été fait dans la console Super Admin.
 import React, { useEffect, useState } from 'react';
-import { Search, ScrollText, ChevronLeft, ChevronRight, Wallet, Settings2, UserCog, Store, ShieldAlert, LogIn, Lock } from 'lucide-react';
+import { Search, ScrollText, ChevronLeft, ChevronRight, Wallet, Settings2, UserCog, Store, ShieldAlert, LogIn, Lock, Megaphone } from 'lucide-react';
 import SuiviAdminService from '../../../services/superAdmin/suiviAdminService';
 import { Chargement, EnTete, Erreur, Etat, dateHeure, jourLisible, heure, pluriel, useChargement } from './outils';
 
 const ACTIONS = {
   abonnement: { lib: 'Abonnements', Icone: Wallet, ton: 'brand' },
   reglages: { lib: 'Réglages', Icone: Settings2, ton: '' },
+  messages: { lib: 'Messages', Icone: Megaphone, ton: '' },
   patron: { lib: 'Patrons', Icone: UserCog, ton: '' },
   magasin: { lib: 'Magasins', Icone: Store, ton: '' },
   securite: { lib: 'Sécurité', Icone: ShieldAlert, ton: 'warn' },

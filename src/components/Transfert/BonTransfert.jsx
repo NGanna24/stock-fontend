@@ -8,6 +8,7 @@ import TrModal, { fmtDate, libelleQuantite, libelleEquivalent } from './TrModal'
 import BonTransfertPDF from './BonTransfertPDF';
 import ApercuImpression from '../Impression/ApercuImpression';
 import './Transfert.css';
+import { nomEtModele } from "../NomProduit/NomProduit";
 
 export default function BonTransfert({ transfert, onClose, onError }) {
     const t = transfert;
@@ -56,7 +57,7 @@ export default function BonTransfert({ transfert, onClose, onError }) {
                 )}
                 {lignes.map((l, i) => (
                     <span key={l.id_transfert || i}>
-                        {lignes.length > 1 ? `${i + 1}. ` : 'Produit : '}<b>{l.produit_nom}</b> — <b>{libelleQuantite(l)}</b>
+                        {lignes.length > 1 ? `${i + 1}. ` : 'Produit : '}<b>{nomEtModele(l.produit_nom, l.modele_nom)}</b> — <b>{libelleQuantite(l)}</b>
                         {l.quantite_base > 1 && <> ({libelleEquivalent(l)})</>}
                     </span>
                 ))}

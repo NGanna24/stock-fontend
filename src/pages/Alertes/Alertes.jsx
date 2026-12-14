@@ -10,6 +10,7 @@ import "./Alertes.css";
 
 
 import { exporterCsvEnExcel } from "../../utils/exportExcel";
+import NomProduit from "../../components/NomProduit/NomProduit";
 const TYPES = {
     rupture:   { label: "Rupture", tone: "bad" },
     stock_bas: { label: "Stock bas", tone: "warn" },
@@ -73,7 +74,7 @@ const Alertes = () => {
         const q = sansAccents(searchTerm.trim());
         return alertes.filter((a) => {
             if (["rupture", "stock_bas", "surstock"].includes(onglet) && a.type_alerte !== onglet) return false;
-            if (q && !sansAccents([a.produit_nom, a.categorie_nom, a.marque_nom, a.fournisseur_nom].filter(Boolean).join(" ")).includes(q)) return false;
+            if (q && !sansAccents([a.produit_nom, a.modele_nom, a.categorie_nom, a.marque_nom, a.fournisseur_nom].filter(Boolean).join(" ")).includes(q)) return false;
             return true;
         });
     }, [alertes, onglet, searchTerm]);
@@ -246,7 +247,7 @@ const Alertes = () => {
                                         return (
                                             <tr key={a.id_produit}>
                                                 <td>
-                                                    <div className="vt-cell-main vt-cell-main--plain">{a.produit_nom}</div>
+                                                    <div className="vt-cell-main vt-cell-main--plain"><NomProduit nom={a.produit_nom} modele={a.modele_nom} /></div>
                                                     <div className="vt-cell-sub">{[a.categorie_nom, a.marque_nom].filter(Boolean).join(" · ") || " "}</div>
                                                 </td>
                                                 <td><Badge tone={t.tone}>{t.label}</Badge></td>

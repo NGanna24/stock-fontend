@@ -25,7 +25,7 @@ const exemple = (magasin) => ({
   numero_commande: 'CV-EXEMPLE-0001',
   lignes: [
     { produit_nom: 'Huile moteur 4T 1L', quantite: 6, prix_vente: 5500 },
-    { produit_nom: 'Plaquettes de frein avant', marque_nom: 'Yuzin', quantite: 4, prix_vente: 12000 },
+    { produit_nom: 'Plaquettes de frein avant', marque_nom: 'Yuzin', modele_nom: 'CG125', quantite: 4, prix_vente: 12000 },
     { produit_nom: 'Chaîne de transmission 428', quantite: 2, prix_vente: 25000 },
     { produit_nom: 'Bougie NGK', quantite: 10, prix_vente: 4000, remise: 5 },
     { produit_nom: 'Pneu arrière 3.00-18', quantite: 1, prix_vente: 22000 },

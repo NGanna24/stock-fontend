@@ -262,6 +262,9 @@ export default function Caisse() {
 
   // Rafraîchissement automatique toutes les 30 s quand la caisse est ouverte
   const session = etat?.session || null;
+  // Caisse d'un jour passé encore ouverte : à clôturer avant de vendre aujourd'hui
+  const aCloturer = !!session?.a_cloturer;
+  const jourCaisse = session?.jour_caisse ? session.jour_caisse.split('-').reverse().slice(0, 2).join('/') : '';
   useEffect(() => {
     if (!session || vue !== 'jour') return undefined;
     const t = setInterval(() => charger(true), 30000);
@@ -391,7 +394,9 @@ export default function Caisse() {
         <div>
           <h1 className="vt-title">Caisse</h1>
           <p className="vt-sub">
-            {session
+            {session && aCloturer
+              ? <>Caisse du {jourCaisse} · ouverte à {heure(session.date_ouverture)} par {session.ouvert_par_nom || '-'}</>
+              : session
               ? <>Ouverte à {heure(session.date_ouverture)} par {session.ouvert_par_nom || '-'} · depuis {dureeDepuis(session.date_ouverture, session.maintenant)}</>
               : 'Ouverture, suivi et clôture du tiroir-caisse'}
           </p>
@@ -413,11 +418,25 @@ export default function Caisse() {
           </button>
           {vue === 'jour' && session && (
             <button type="button" className="vt-btn vt-btn--primary" onClick={ouvrirCloture}>
-              <Lock size={16} /> Clôturer la caisse
+              <Lock size={16} /> {aCloturer ? `Clôturer la caisse du ${jourCaisse}` : 'Clôturer la caisse'}
             </button>
           )}
         </div>
       </header>
+
+      {/* ---------- Changement de jour : la caisse d'hier d'abord ---------- */}
+      {vue === 'jour' && aCloturer && (
+        <div className="vt-error cs-a-cloturer" role="alert">
+          <AlertTriangle size={16} />
+          <span>
+            <strong>La caisse du {jourCaisse} n'a pas été clôturée.</strong> Comptez l'argent du tiroir et clôturez-la.
+            Les ventes d'aujourd'hui seront possibles après l'ouverture de la nouvelle caisse.
+          </span>
+          <button type="button" className="vt-btn vt-btn--primary vt-btn--sm" onClick={ouvrirCloture}>
+            Clôturer maintenant
+          </button>
+        </div>
+      )}
 
       {error && !loading && (
         <div className="vt-error" role="alert">
@@ -596,7 +615,7 @@ export default function Caisse() {
           ============================================================ */}
       {clotureOuverte && session && (
         <Modal size="lg" busy={cloturing} labelledBy="cs-clo-title" dismissable={!cloturing} onClose={() => setClotureOuverte(false)}>
-          <ModalHead id="cs-clo-title" title="Clôturer la caisse"
+          <ModalHead id="cs-clo-title" title={aCloturer ? `Clôturer la caisse du ${jourCaisse}` : 'Clôturer la caisse'}
                      sub={`Ouverte à ${heure(session.date_ouverture)} par ${session.ouvert_par_nom || '-'} · comptez l'argent du tiroir`}
                      onClose={() => setClotureOuverte(false)} disabled={cloturing} />
           <div className="vt-modal-body cs-clo">

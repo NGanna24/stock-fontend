@@ -624,7 +624,7 @@ const BonCommandePDF = ({ data }) => {
                                     <Text style={[styles.colDesc, styles.tableCellText]}>
                                         {ligne.produit_nom || 'Produit'}
                                         {ligne.marque_nom && ` - ${ligne.marque_nom}`}
-                                        {ligne.modele_nom && ` (${ligne.modele_nom})`}
+                                        {ligne.modele_nom ? <Text style={{ fontSize: 7.5, color: '#64748b' }}>{'\n' + ligne.modele_nom}</Text> : null}
                                     </Text>
                                     <Text style={[styles.colUnit, styles.tableCellText]}>
                                         {nomUnite}

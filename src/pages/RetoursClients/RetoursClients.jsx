@@ -17,6 +17,7 @@ import {
 import "./RetoursClients.css";
 import { hasAccess, peutFaire } from '../../config/rolePermissions';
 import { useNouveauDepuisMenu } from '../../components/Bureau/MenuBureau';
+import NomProduit from "../../components/NomProduit/NomProduit";
 
 // ============================================================
 // Helpers
@@ -266,6 +267,7 @@ const RetoursClients = () => {
         id_produit: l.id_produit,
         id_ligne_vente: l.id_ligne_vente,
         produit_nom: l.produit_nom,
+        modele_nom: l.modele_nom,
         marque_nom: l.marque_nom,
 
         // Unité d'origine (celle de la vente)
@@ -795,7 +797,7 @@ const RetoursClients = () => {
                               <span className="rcl-case" aria-hidden="true">{choisi && <Check size={13} strokeWidth={3} />}</span>
                               <span className="rcl-ligne-num">{index + 1}</span>
                               <span className="rcl-ligne-nom">
-                                <strong>{ligne.produit_nom}</strong>
+                                <NomProduit fort nom={ligne.produit_nom} modele={ligne.modele_nom} />
                                 <span className="vt-cell-sub">
                                   {epuise ? 'Déjà entièrement retourné' : `Peut revenir : ${qteTexte(ligne.quantite_retournable_base, ligne)}`}
                                   {!epuise && ligne.quantite_deja_retournee_base > 0 && ' (une partie est déjà revenue)'}
@@ -987,7 +989,7 @@ const RetoursClients = () => {
                 <tbody>
                   {(selectedRetour.lignes || []).map((l, i) => (
                     <tr key={i}>
-                      <td>{l.produit_nom}</td>
+                      <td><NomProduit nom={l.produit_nom} modele={l.modele_nom} /></td>
                       <td>
                         {l.quantite} {l.nom_unite_vente}
                         {l.quantite_base > 1 && <div className="vt-cell-sub">{l.quantite_totale_base} unités</div>}
