@@ -133,7 +133,7 @@ export default function Activite() {
                             ? <><b>{e.acteur_nom || 'Quelqu’un'}</b> {e.libelle}{e.reference ? ` (${e.reference})` : ''}</>
                             : <><b>{e.libelle}</b>{e.montant ? ` · ${fcfa(e.montant)}` : ''}</>}
                           <div className="su-fil-meta">
-                            <button type="button" className="su-lien" onClick={() => navigate(`/super-admin/utilisateurs/${e.id_utilisateur}`)}>
+                            <button type="button" className="su-lien" onClick={() => navigate(`/super-admin/patrons/${e.id_utilisateur}`)}>
                               {e.nom_magasin || e.patron}
                             </button>
                             {e.ville ? ` · ${e.ville}` : ''}

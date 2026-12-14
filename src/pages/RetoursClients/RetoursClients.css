@@ -2,7 +2,7 @@
 
 .rcl .vt-toolbar .vt-search { flex: 1 1 260px; max-width: 460px; }
 .rcl .vt-search-input { padding-left: 12px; padding-right: 36px; }
-.rcl-table { min-width: 760px; }
+.rcl-table { min-width: 0; }
 .rcl-table th:nth-child(1) { width: 17%; }
 .rcl-table th:nth-child(4) { width: 15%; }
 .rcl-table th:nth-child(5) { width: 13%; }
@@ -46,9 +46,21 @@
 
 .vt .rcl-total { margin-top: 2px; }
 
-@media (max-width: 900px) {
+/* Écrans moyens (menu latéral ouvert) : on retire la vente d'origine pour garder la colonne Actions visible */
+@media (max-width: 1200px) {
   .rcl-hide { display: none; }
-  .rcl-table { min-width: 560px; }
+}
+/* Téléphone : le statut passe sous le numéro, les textes peuvent aller à la ligne */
+.rcl-statut-sm { display: none; margin-top: 4px; }
+.rcl-table .rcl-montant-sm { display: none; font-weight: 600; color: var(--ink); }
+@media (max-width: 640px) {
+  .rcl-table .rcl-col-statut, .rcl-table .rcl-col-montant, .rcl .rcl-voir { display: none; }
+  .rcl-statut-sm, .rcl-table .rcl-montant-sm { display: block; }
+  .vt .vt-table.rcl-table td, .vt .vt-table.rcl-table th { white-space: normal; padding-left: 8px; padding-right: 8px; }
+  .vt .vt-table.rcl-table th:last-child { width: 40px; font-size: 0; }
+  .vt .rcl-table .rcl-montant-sm { white-space: nowrap; }
+  .rcl-table th:nth-child(1) { width: auto; }
+  .vt .rcl-table .vt-cell-main, .vt .rcl-table .vt-cell-sub { white-space: normal; overflow-wrap: break-word; }
 }
 @media (max-width: 640px) {
   .vt .rcl-recap { grid-template-columns: 1fr; }

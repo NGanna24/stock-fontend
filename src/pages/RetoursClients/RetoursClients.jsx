@@ -528,8 +528,11 @@ const RetoursClients = () => {
   const filteredRetours = useMemo(() => {
     const q = sansAccents(searchTerm.trim());
     if (!q) return retours;
+    // Téléphone : on compare les chiffres seuls (« 0705 » trouve « +225 07 05 … »)
+    const chiffres = searchTerm.replace(/\D/g, '');
     return retours.filter(r =>
       [r.numero_retour, r.nomclient, r.telephone, r.numero_commande].some(f => sansAccents(f).includes(q))
+      || (chiffres.length >= 3 && String(r.telephone || '').replace(/\D/g, '').includes(chiffres))
     );
   }, [retours, searchTerm]);
 
@@ -617,8 +620,8 @@ const RetoursClients = () => {
               <th>Retour</th>
               <th>Client</th>
               <th className="rcl-hide">Vente d'origine</th>
-              <th className="vt-th-right">Montant</th>
-              <th>Statut</th>
+              <th className="vt-th-right rcl-col-montant">Montant</th>
+              <th className="rcl-col-statut">Statut</th>
               <th className="vt-th-right">Actions</th>
             </tr>
           </thead>
@@ -630,20 +633,22 @@ const RetoursClients = () => {
                   <td>
                     <button type="button" className="vt-link vt-cell-main" onClick={() => handleView(r)}>{r.numero_retour}</button>
                     <div className="vt-cell-sub">{formatDateFR(r.date_retour)}</div>
+                    <div className="rcl-statut-sm"><StatutRetour statut={r.statut} /></div>
                   </td>
                   <td>
                     <div className="vt-cell-main vt-cell-main--plain">{r.nomclient || 'Client sans nom'}</div>
                     <div className="vt-cell-sub">{r.telephone || '-'}</div>
+                    <div className="vt-cell-sub rcl-montant-sm">{formatMontant(r.montant_total)}</div>
                   </td>
                   <td className="rcl-hide">
                     <div>{r.numero_commande || '-'}</div>
                     <div className="vt-cell-sub">{pluriel(parseInt(r.nb_lignes, 10) || 0, 'produit')}</div>
                   </td>
-                  <td className="vt-td-right"><span className="vt-num vt-strong">{formatMontant(r.montant_total)}</span></td>
-                  <td><StatutRetour statut={r.statut} /></td>
+                  <td className="vt-td-right rcl-col-montant"><span className="vt-num vt-strong">{formatMontant(r.montant_total)}</span></td>
+                  <td className="rcl-col-statut"><StatutRetour statut={r.statut} /></td>
                   <td className="vt-td-right">
                     <div className="vt-actions">
-                      <button type="button" className="vt-iconbtn vt-iconbtn--sm" onClick={() => handleView(r)}
+                      <button type="button" className="vt-iconbtn vt-iconbtn--sm rcl-voir" onClick={() => handleView(r)}
                               aria-label={`Voir le retour ${r.numero_retour}`} title="Voir le détail">
                         <Eye size={15} />
                       </button>

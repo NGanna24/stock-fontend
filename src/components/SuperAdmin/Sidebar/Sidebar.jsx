@@ -5,8 +5,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { useSuperAdmin } from "../../../context/SuperAdminAuthContext";
 import {
   ChevronDown, PanelLeftClose, PanelLeftOpen, LogOut,
-  LayoutDashboard, Users, Store, Activity, BarChart3, MapPin,
-  Shield, AlertTriangle, Settings, FileText, CreditCard, Lock, Wallet
+  Sun, Users, Wallet, TrendingUp, ScrollText, Settings, Lock
 } from "lucide-react";
 import ConfirmModal from "../../ConfirmModal/ConfirmModal";
 import SuiviAdminService from "../../../services/superAdmin/suiviAdminService";
@@ -19,44 +18,25 @@ export const SUPER_ADMIN_MENU = [
   {
     section: "Principal",
     items: [
-      { id: "sa-dashboard",  title: "Vue d'ensemble", icon: LayoutDashboard, path: "/dashboard" },
-      { id: "sa-activity",   title: "Activité",       icon: Activity,        path: "/activite" },
-      { id: "sa-alerts",     title: "Alertes",        icon: AlertTriangle,   path: "/alertes", badge: "dynamic" },
+      { id: "sa-aujourdhui", title: "Aujourd'hui", icon: Sun,        path: "/aujourdhui", badge: "dynamic" },
+      { id: "sa-patrons",    title: "Patrons",     icon: Users,      path: "/patrons" },
+      { id: "sa-argent",     title: "Argent",      icon: Wallet,     path: "/argent" },
+      { id: "sa-croissance", title: "Croissance",  icon: TrendingUp, path: "/croissance" },
+      { id: "sa-journal",    title: "Journal",     icon: ScrollText, path: "/journal" },
     ],
   },
   {
-    section: "Utilisateurs",
-    icon: Users,
+    section: "Console",
+    fixe: true,
     items: [
-      { id: "sa-users",      title: "Tous les patrons", icon: Users,   path: "/utilisateurs" },
-      { id: "sa-magasins",   title: "Magasins",         icon: Store,   path: "/magasins" },
-      { id: "sa-carte",      title: "Carte globale",    icon: MapPin,  path: "/carte" },
-    ],
-  },
-  {
-    section: "Plateforme",
-    icon: BarChart3,
-    items: [
-      { id: "sa-abonnements", title: "Abonnements",     icon: Wallet,      path: "/abonnements" },
-      { id: "sa-stats",      title: "Statistiques",     icon: BarChart3,   path: "/statistiques" },
-      { id: "sa-revenus",    title: "Revenus",          icon: CreditCard,  path: "/revenus" },
-      { id: "sa-rapports",   title: "Rapports",         icon: FileText,    path: "/rapports" },
-    ],
-  },
-  {
-    section: "Système",
-    icon: Shield,
-    items: [
-      { id: "sa-audit",      title: "Journal d'audit",  icon: Lock,         path: "/audit" },
-      { id: "sa-securite",   title: "Sécurité",         icon: Shield,       path: "/securite" },
-      { id: "sa-settings",   title: "Paramètres",       icon: Settings,     path: "/parametres" },
+      { id: "sa-reglages",   title: "Réglages",    icon: Settings,   path: "/reglages" },
     ],
   },
 ];
 
 // Trouve l'entrée active
 export const findSuperAdminEntry = (pathname, config = SUPER_ADMIN_MENU) => {
-  let rel = pathname.replace(/\/+$/, "") || "/dashboard";
+  let rel = pathname.replace(/\/+$/, "") || "/aujourdhui";
   let best = null;
   config.forEach(section =>
     section.items.forEach(item => {
@@ -212,7 +192,8 @@ const SuperAdminSidebar = () => {
 
   let letterIndex = -1;
   const renderSection = (section) => {
-    const isMain = section.section === "Principal";
+    // Sections toujours ouvertes (le menu n'a plus que quelques entrées)
+    const isMain = section.section === "Principal" || section.fixe;
     const isOpen = !closedSections.includes(section.section);
     const hasActive = activeSection === section.section;
     const letter = isMain ? null : String.fromCharCode(65 + ++letterIndex);
@@ -221,7 +202,7 @@ const SuperAdminSidebar = () => {
     return (
       <div key={section.section} className={`sa-sb-section ${isMain ? "is-main" : ""}`}>
         {isMain ? (
-          <p className="sa-sb-main-label">Principal</p>
+          <p className="sa-sb-main-label">{section.section}</p>
         ) : (
           <button
             className={`sa-sb-section-head ${hasActive ? "has-active" : ""}`}
@@ -243,7 +224,7 @@ const SuperAdminSidebar = () => {
     );
   };
 
-  const dashboardHref = `${basePath}/dashboard`;
+  const dashboardHref = `${basePath}/aujourdhui`;
 
   return (
     <>

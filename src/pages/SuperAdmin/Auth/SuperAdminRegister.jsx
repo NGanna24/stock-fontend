@@ -36,7 +36,7 @@ const SuperAdminRegister = () => {
         inviteCode: form.inviteCode.trim(),
       });
       if (res.success) {
-        navigate("/super-admin/dashboard", { replace: true });
+        navigate("/super-admin/aujourdhui", { replace: true });
       } else {
         setError(res.message || "Inscription impossible");
       }

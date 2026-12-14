@@ -1,6 +1,6 @@
 // pages/SuperAdmin/Suivi/outils.jsx
 // Petits éléments communs aux pages de suivi de la console Super Admin.
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AlertCircle, Loader2, RefreshCw } from 'lucide-react';
 import './Suivi.css';
 
@@ -72,7 +72,49 @@ export function useChargement(charger, deps = []) {
   return { donnees, chargement, erreur, recharger };
 }
 
+/**
+ * Page affichée DANS une autre (onglet de Argent, Journal, fiche patron…) :
+ * son grand titre disparaît, seuls ses boutons restent.
+ */
+const IntegreContext = createContext(false);
+export const Integre = ({ children }) => <IntegreContext.Provider value>{children}</IntegreContext.Provider>;
+export const useIntegre = () => useContext(IntegreContext);
+
+/** Onglets d'une page (synchronisés avec l'adresse : ?onglet=…) */
+export function Onglets({ onglets, actif, onChange, libelle = 'Onglets' }) {
+  return (
+    <nav className="su-onglets" role="tablist" aria-label={libelle}>
+      {onglets.map((o) => {
+        const Icone = o.icone;
+        return (
+          <button key={o.id} type="button" role="tab" aria-selected={actif === o.id}
+            className={actif === o.id ? 'is-on' : ''} onClick={() => onChange(o.id)}>
+            {Icone && <Icone size={15} />} {o.titre}
+            {o.compte != null && o.compte > 0 && <span className="su-compte su-compte--danger">{o.compte}</span>}
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
+
 export function EnTete({ titre, sous, chargement, onRecharger, children }) {
+  const integre = useIntegre();
+  if (integre) {
+    if (!children && !onRecharger) return null;
+    return (
+      <div className="su-tete su-tete--integre">
+        <div className="su-actions">
+          {children}
+          {onRecharger && (
+            <button type="button" className="su-btn su-icone" onClick={onRecharger} disabled={chargement} aria-label="Rafraîchir" title="Rafraîchir">
+              <RefreshCw size={16} className={chargement ? 'su-spin' : ''} />
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
   return (
     <header className="su-tete">
       <div>

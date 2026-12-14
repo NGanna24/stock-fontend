@@ -59,6 +59,8 @@ function regrouper(transferts) {
     return entrees;
 }
 
+const versEntrepot = (t) => t.sens === 'vers_entrepot';
+
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const jour = (v) => (v ? new Date(v).toISOString().slice(0, 10) : '');
 
@@ -280,7 +282,7 @@ export default function TransfertsEntrepot({ token, entrepotId = null, onError, 
                     <span>
                         {tous.length === 0
                             ? (vueGlobale
-                                ? "Cliquez sur « Nouveau transfert » pour faire venir du stock d'un entrepôt vers votre magasin."
+                                ? "Utilisez « Faire venir au magasin » ou « Envoyer vers un entrepôt » pour déplacer du stock."
                                 : "Utilisez l'icône d'envoi d'un produit pour demander un transfert vers votre magasin.")
                             : 'Modifiez la recherche ou les filtres.'}
                     </span>
@@ -294,16 +296,16 @@ export default function TransfertsEntrepot({ token, entrepotId = null, onError, 
                                 <tr>
                                     <th className="trx-idx">N°</th>
                                     <th>N° transfert</th>
-                                    <th>
+                                    <th className="trx-c-date">
                                         <button className="trx-sort" onClick={() => setRecentDabord((v) => !v)}
                                                 title="Inverser le tri par date">
                                             Date {recentDabord ? <ArrowDown size={13} /> : <ArrowUp size={13} />}
                                         </button>
                                     </th>
-                                    {vueGlobale && <th>Entrepôt</th>}
+                                    {vueGlobale && <th className="trx-c-ent">Entrepôt</th>}
                                     <th>Produit</th>
-                                    <th className="is-right">Quantité</th>
-                                    <th>Magasin demandeur</th>
+                                    <th className="is-right trx-c-qte">Quantité</th>
+                                    <th>Sens · magasin</th>
                                     <th>Statut</th>
                                     <th className="is-right">Actions</th>
                                 </tr>
@@ -312,10 +314,13 @@ export default function TransfertsEntrepot({ token, entrepotId = null, onError, 
                                 {visibles.map((t, i) => (
                                     <tr key={t.id_transfert} className={t.statut === 'en_attente' ? 'is-pending' : ''}>
                                         <td className="trx-idx">{i + 1}</td>
-                                        <td><span className="trx-num">{t.numero_transfert}</span></td>
-                                        <td className="trx-nowrap">{fmtDate(t.date_creation)}</td>
+                                        <td>
+                                            <span className="trx-num">{t.numero_transfert}</span>
+                                            <div className="trx-sub trx-date-sm">{fmtDate(t.date_creation)}</div>
+                                        </td>
+                                        <td className="trx-nowrap trx-c-date">{fmtDate(t.date_creation)}</td>
                                         {vueGlobale && (
-                                            <td>
+                                            <td className="trx-c-ent">
                                                 <div className="trx-main">{t.entrepot_nom}</div>
                                                 <div className="trx-sub">{t.est_proprietaire ? 'Mon entrepôt' : 'Membre'}</div>
                                             </td>
@@ -323,7 +328,7 @@ export default function TransfertsEntrepot({ token, entrepotId = null, onError, 
                                         <td>
                                             {t.isLot ? (
                                                 <>
-                                                    <div className="trx-main">{t.nb_produits} produits <span className="trx-tag">Panier</span></div>
+                                                    <div className="trx-main">{t.nb_produits} produits <span className="trx-tag">{versEntrepot(t) ? 'Envoi' : 'Panier'}</span></div>
                                                     <div className="trx-sub" title={t.lignes.map((l) => l.produit_nom).join(', ')}>
                                                         {t.lignes.slice(0, 3).map((l) => l.produit_nom).join(', ')}
                                                         {t.lignes.length > 3 && `… +${t.lignes.length - 3}`}
@@ -334,14 +339,14 @@ export default function TransfertsEntrepot({ token, entrepotId = null, onError, 
                                                     <div className="trx-main">{t.produit_nom}</div>
                                                     <div className="trx-sub">
                                                         {[t.marque_nom, t.modele_nom].filter(Boolean).join(' · ')}
-                                                        {t.mode_destination === 'creer' && (
-                                                            <span className="trx-tag">Nouveau produit</span>
+                                                        {t.mode_destination === 'creer' && t.statut !== 'valide' && (
+                                                            <span className="trx-tag">{versEntrepot(t) ? "Nouveau dans l'entrepôt" : 'Nouveau produit'}</span>
                                                         )}
                                                     </div>
                                                 </>
                                             )}
                                         </td>
-                                        <td className="is-right">
+                                        <td className="is-right trx-c-qte">
                                             {t.isLot ? (
                                                 <div className="trx-main">{t.nb_produits} ligne(s)</div>
                                             ) : (
@@ -352,6 +357,10 @@ export default function TransfertsEntrepot({ token, entrepotId = null, onError, 
                                             )}
                                         </td>
                                         <td>
+                                            <div className="trx-sub">
+                                                {versEntrepot(t) ? 'Magasin → entrepôt' : 'Entrepôt → magasin'}
+                                                {vueGlobale && <span className="trx-ent-sm"> · {t.entrepot_nom}</span>}
+                                            </div>
                                             <div className="trx-main">{t.magasin_nom || t.demandeur_nom}</div>
                                             {t.magasin_nom && t.demandeur_nom && <div className="trx-sub">{t.demandeur_nom}</div>}
                                         </td>
@@ -361,7 +370,11 @@ export default function TransfertsEntrepot({ token, entrepotId = null, onError, 
                                                 <div className="trx-sub" title={t.motif_refus}>{t.motif_refus}</div>
                                             )}
                                             {t.statut === 'en_attente' && proprio(t) && !t.isLot && (
-                                                <div className="trx-sub">Stock : {fmtNum(t.stock_entrepot)} {t.unite_nom || ''}</div>
+                                                <div className="trx-sub">
+                                                    {versEntrepot(t)
+                                                        ? `Stock magasin : ${fmtNum(t.stock_magasin)} ${t.unite_nom || ''}`
+                                                        : `Stock : ${fmtNum(t.stock_entrepot)} ${t.unite_nom || ''}`}
+                                                </div>
                                             )}
                                         </td>
                                         <td className="is-right">
@@ -456,8 +469,11 @@ export default function TransfertsEntrepot({ token, entrepotId = null, onError, 
                         ) : (
                             <><b>{libelleQuantite(action.t)}</b> de « {action.t.produit_nom} »</>
                         )}
-                        {action.type === 'approuver' && (
+                        {action.type === 'approuver' && !versEntrepot(action.t) && (
                             <> sortiront du stock de l'entrepôt et seront ajoutés au catalogue de <b>{action.t.magasin_nom || action.t.demandeur_nom}</b>.</>
+                        )}
+                        {action.type === 'approuver' && versEntrepot(action.t) && (
+                            <> sortiront du magasin de <b>{action.t.magasin_nom || action.t.demandeur_nom}</b> et entreront dans l'entrepôt <b>{action.t.entrepot_nom}</b>.</>
                         )}
                         {action.type !== 'approuver' && <> ne seront pas transférés. Aucun stock ne bouge.</>}
                     </p>

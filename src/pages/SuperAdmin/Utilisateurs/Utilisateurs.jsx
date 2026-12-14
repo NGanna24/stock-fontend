@@ -5,8 +5,10 @@ import {
   Users, Search, RefreshCw, List, LayoutGrid, Store, MapPin,
   CheckCircle2, XCircle, UserX, UserCheck, Clock,
   ChevronLeft, ChevronRight, Power, ExternalLink, X,
-  AlertCircle, Mail, Phone, UserPlus, Calendar
+  AlertCircle, Mail, Phone, UserPlus, Calendar, Map as IconeCarte
 } from "lucide-react";
+import Carte from "../Carte/Carte";
+import { Integre } from "../Suivi/outils";
 import UtilisateurAdminService from "../../../services/superAdmin/utilisateurAdminService";
 import AbonnementAdminService from "../../../services/superAdmin/abonnementAdminService";
 import "./Utilisateurs.css";
@@ -35,7 +37,8 @@ const Utilisateurs = () => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const [view, setView] = useState(searchParams.get("view") || "table");
+  // Vue : tableau, cartes ou carte géographique (?vue=carte depuis Croissance)
+  const [view, setView] = useState(searchParams.get("vue") || searchParams.get("view") || "table");
 
   // Filtres
   const [search, setSearch] = useState("");
@@ -144,7 +147,8 @@ const Utilisateurs = () => {
   const changeView = (v) => {
     setView(v);
     const params = new URLSearchParams(searchParams);
-    params.set("view", v);
+    params.delete("view");
+    if (v === "table") params.delete("vue"); else params.set("vue", v);
     setSearchParams(params, { replace: true });
   };
 
@@ -161,8 +165,8 @@ const Utilisateurs = () => {
       {/* HEADER */}
       <header className="us-header">
         <div>
-          <h1 className="us-title">Utilisateurs</h1>
-          <p className="us-subtitle">Tous les patrons inscrits sur Miyo</p>
+          <h1 className="us-title">Patrons</h1>
+          <p className="us-subtitle">Chaque patron avec son magasin, son abonnement et sa dernière connexion</p>
         </div>
         <div className="us-header-actions">
           <div className="us-view-switch">
@@ -170,16 +174,25 @@ const Utilisateurs = () => {
               <List size={16} /> Tableau
             </button>
             <button className={`us-view-btn ${view === "cards" ? "is-active" : ""}`} onClick={() => changeView("cards")}>
-              <LayoutGrid size={16} /> Cartes
+              <LayoutGrid size={16} /> Fiches
+            </button>
+            <button className={`us-view-btn ${view === "carte" ? "is-active" : ""}`} onClick={() => changeView("carte")}>
+              <IconeCarte size={16} /> Carte
             </button>
           </div>
-          <button className="us-btn us-btn--outline" onClick={() => loadListe(true)} disabled={refreshing}>
-            <RefreshCw size={14} className={refreshing ? "us-spin" : ""} />
-            {refreshing ? "…" : "Actualiser"}
-          </button>
+          {view !== "carte" && (
+            <button className="us-btn us-btn--outline" onClick={() => loadListe(true)} disabled={refreshing}>
+              <RefreshCw size={14} className={refreshing ? "us-spin" : ""} />
+              {refreshing ? "…" : "Actualiser"}
+            </button>
+          )}
         </div>
       </header>
 
+      {/* CARTE : position de tous les magasins */}
+      {view === "carte" ? (
+        <div className="us-carte"><Integre><Carte /></Integre></div>
+      ) : (<>
       {/* STATS */}
       {stats && (
         <section className="us-stats">
@@ -249,7 +262,7 @@ const Utilisateurs = () => {
       ) : view === "cards" ? (
         <CardsView
           utilisateurs={data.utilisateurs}
-          onSelect={(id) => navigate(`/super-admin/utilisateurs/${id}`)}
+          onSelect={(id) => navigate(`/super-admin/patrons/${id}`)}
           onToggle={handleToggle}
           togglingId={togglingId}
         />
@@ -258,7 +271,7 @@ const Utilisateurs = () => {
           utilisateurs={data.utilisateurs}
           abonnements={abonnements}
           debut={(page - 1) * limit}
-          onSelect={(id) => navigate(`/super-admin/utilisateurs/${id}`)}
+          onSelect={(id) => navigate(`/super-admin/patrons/${id}`)}
           onToggle={handleToggle}
           togglingId={togglingId}
         />
@@ -276,6 +289,7 @@ const Utilisateurs = () => {
           </button>
         </nav>
       )}
+      </>)}
     </div>
   );
 };
@@ -339,7 +353,7 @@ const TableView = ({ utilisateurs, abonnements = {}, debut = 0, onSelect, onTogg
                 <div className="us-avatar">{getInitials(u.fullname)}</div>
                 <div>
                   <strong>{u.fullname}</strong>
-                  <small>{u.slug || `#${u.id_utilisateur}`}</small>
+                  <small>{u.telephone || u.slug || `#${u.id_utilisateur}`}</small>
                 </div>
               </div>
             </td>

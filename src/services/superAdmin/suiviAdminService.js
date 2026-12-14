@@ -17,6 +17,8 @@ const SuiviAdminService = {
     journal: (params) => lire(S.JOURNAL, params),
     securite: () => lire(S.SECURITE),
     debloquer: async (type, id) => (await axios.post(S.DEBLOQUER(type, id))).data,
+    recherche: (q) => lire(S.RECHERCHE, { q }),
+    equipe: (id) => lire(S.EQUIPE(id)),
 };
 
 export const PlateformeAdminService = {

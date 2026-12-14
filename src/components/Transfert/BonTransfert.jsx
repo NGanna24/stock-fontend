@@ -37,10 +37,23 @@ export default function BonTransfert({ transfert, onClose, onError }) {
                 </>
             }
         >
-            <div className="tr-info">À remettre au chauffeur : il le présente au gérant de l'entrepôt, qui sort la marchandise.</div>
+            {t.sens === 'vers_entrepot' ? (
+                <div className="tr-info">À remettre au chauffeur avec la marchandise : le gérant de l'entrepôt la reçoit et signe.</div>
+            ) : (
+                <div className="tr-info">À remettre au chauffeur : il le présente au gérant de l'entrepôt, qui sort la marchandise.</div>
+            )}
             <div className="tr-card-meta" style={{ gap: 6 }}>
-                <span>Entrepôt : <b>{t.entrepot_nom}</b></span>
-                <span>Magasin destinataire : <b>{t.magasin_nom || t.demandeur_nom}</b></span>
+                {t.sens === 'vers_entrepot' ? (
+                    <>
+                        <span>Magasin expéditeur : <b>{t.magasin_nom || t.demandeur_nom}</b></span>
+                        <span>Entrepôt destinataire : <b>{t.entrepot_nom}</b></span>
+                    </>
+                ) : (
+                    <>
+                        <span>Entrepôt : <b>{t.entrepot_nom}</b></span>
+                        <span>Magasin destinataire : <b>{t.magasin_nom || t.demandeur_nom}</b></span>
+                    </>
+                )}
                 {lignes.map((l, i) => (
                     <span key={l.id_transfert || i}>
                         {lignes.length > 1 ? `${i + 1}. ` : 'Produit : '}<b>{l.produit_nom}</b> — <b>{libelleQuantite(l)}</b>

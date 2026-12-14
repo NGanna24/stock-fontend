@@ -44,21 +44,16 @@ import InventaireDetail from "./pages/Inventaires/InventaireDetail";
 import MonProfil from "./pages/Profil/MonProfil";
 import Parametres from "./pages/Parametres/Parametres";
 import SuperAdminLayout from "./layouts/SuperAdminLayout";
-import SuperAdminDashboard from "./pages/SuperAdmin/Dashboard/SuperAdminDashboard";
-import Magasins from "./pages/SuperAdmin/Magasins/Magasins";
-import MagasinDetail from "./pages/SuperAdmin/Magasins/MagasinDetail";
+// Console Super Admin : 5 pages (Aujourd'hui, Patrons, Argent, Croissance, Journal) + Réglages et Mon compte
 import Utilisateurs from "./pages/SuperAdmin/Utilisateurs/Utilisateurs";
-import UtilisateurDetail from "./pages/SuperAdmin/Utilisateurs/UtilisateurDetail";
-import Carte from "./pages/SuperAdmin/Carte/Carte";
-import Abonnements from "./pages/SuperAdmin/Abonnements/Abonnements";
-import AlertesSA from "./pages/SuperAdmin/Suivi/Alertes";
-import ActiviteSA from "./pages/SuperAdmin/Suivi/Activite";
-import RevenusSA from "./pages/SuperAdmin/Suivi/Revenus";
-import StatistiquesSA from "./pages/SuperAdmin/Suivi/Statistiques";
-import AuditSA from "./pages/SuperAdmin/Suivi/Audit";
-import SecuriteSA from "./pages/SuperAdmin/Suivi/Securite";
-import RapportsSA from "./pages/SuperAdmin/Suivi/Rapports";
-import ParametresSA from "./pages/SuperAdmin/Suivi/Parametres";
+import AujourdhuiSA from "./pages/SuperAdmin/Console/Aujourdhui";
+import FichePatronSA from "./pages/SuperAdmin/Console/FichePatron";
+import ArgentSA from "./pages/SuperAdmin/Console/Argent";
+import CroissanceSA from "./pages/SuperAdmin/Console/Croissance";
+import JournalSA from "./pages/SuperAdmin/Console/Journal";
+import ReglagesSA from "./pages/SuperAdmin/Console/Reglages";
+import MonCompteSA from "./pages/SuperAdmin/Console/MonCompte";
+import { Vers, VersFichePatron, VersFicheMagasin } from "./pages/SuperAdmin/Console/commun";
 import { SuperAdminAuthProvider } from "./context/SuperAdminAuthContext";
 import SuperAdminLogin from "./pages/SuperAdmin/Auth/SuperAdminLogin";
 import SuperAdminRegister from "./pages/SuperAdmin/Auth/SuperAdminRegister";
@@ -135,33 +130,32 @@ function AppContent() {
         </SuperAdminRoute>
     }
 >
-    <Route index element={<Navigate to="dashboard" replace />} />
-    <Route path="dashboard"     element={<SuperAdminDashboard />} />
+    <Route index element={<Navigate to="aujourdhui" replace />} />
+    <Route path="aujourdhui"    element={<AujourdhuiSA />} />
+    <Route path="patrons"       element={<Utilisateurs />} />
+    <Route path="patrons/:id"   element={<FichePatronSA />} />
+    <Route path="argent"        element={<ArgentSA />} />
+    <Route path="croissance"    element={<CroissanceSA />} />
+    <Route path="journal"       element={<JournalSA />} />
+    <Route path="reglages"      element={<ReglagesSA />} />
+    <Route path="compte"        element={<MonCompteSA />} />
 
-    {/* Magasins */}
-    <Route path="magasins"      element={<Magasins />} />
-    <Route path="magasins/:id"  element={<MagasinDetail />} />
-    
-
-    {/* Utilisateurs */}
-    <Route path="utilisateurs"      element={<Utilisateurs />} />
-    <Route path="utilisateurs/:id"  element={<UtilisateurDetail />} />
-
-    {/* Carte globale */}
-    <Route path="carte" element={<Carte />} />
-
-    {/* Abonnements */}
-    <Route path="abonnements" element={<Abonnements />} />
-
-    {/* Suivi */}
-    <Route path="activite"      element={<ActiviteSA />} />
-    <Route path="alertes"       element={<AlertesSA />} />
-    <Route path="statistiques"  element={<StatistiquesSA />} />
-    <Route path="revenus"       element={<RevenusSA />} />
-    <Route path="rapports"      element={<RapportsSA />} />
-    <Route path="audit"         element={<AuditSA />} />
-    <Route path="securite"      element={<SecuriteSA />} />
-    <Route path="parametres"    element={<ParametresSA />} />
+    {/* Anciennes adresses : redirigées vers les nouvelles pages (les liens enregistrés marchent encore) */}
+    <Route path="dashboard"        element={<Vers to="/super-admin/aujourdhui" />} />
+    <Route path="alertes"          element={<Vers to="/super-admin/aujourdhui" />} />
+    <Route path="utilisateurs"     element={<Vers to="/super-admin/patrons" />} />
+    <Route path="utilisateurs/:id" element={<VersFichePatron />} />
+    <Route path="magasins"         element={<Vers to="/super-admin/patrons" />} />
+    <Route path="magasins/:id"     element={<VersFicheMagasin />} />
+    <Route path="carte"            element={<Vers to="/super-admin/patrons" extra={{ vue: 'carte' }} />} />
+    <Route path="abonnements"      element={<Vers to="/super-admin/argent" />} />
+    <Route path="revenus"          element={<Vers to="/super-admin/argent" extra={{ onglet: 'revenus' }} />} />
+    <Route path="rapports"         element={<Vers to="/super-admin/argent" extra={{ onglet: 'rapports' }} />} />
+    <Route path="statistiques"     element={<Vers to="/super-admin/croissance" />} />
+    <Route path="activite"         element={<Vers to="/super-admin/journal" />} />
+    <Route path="audit"            element={<Vers to="/super-admin/journal" extra={{ onglet: 'console' }} />} />
+    <Route path="securite"         element={<Vers to="/super-admin/journal" extra={{ onglet: 'connexions' }} />} />
+    <Route path="parametres"       element={<Vers to="/super-admin/reglages" />} />
 </Route>
 
           

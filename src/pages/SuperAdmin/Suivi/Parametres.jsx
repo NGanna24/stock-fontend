@@ -1,15 +1,18 @@
 // pages/SuperAdmin/Suivi/Parametres.jsx
-// Paramètres de la console : mon compte, maintenance, annonce aux patrons,
-// application mobile, abonnements. Une section à la fois.
+// Paramètres de la console, une section à la fois :
+//   mode « plateforme » (page Réglages) : maintenance, annonce aux patrons, application mobile,
+//     abonnements et tarif, comptes de la console ;
+//   mode « compte » (page Mon compte) : mon profil et mon mot de passe.
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  UserRound, KeyRound, Wrench, Megaphone, Smartphone, Wallet, Save, Eye, EyeOff, ChevronRight, Info, AlertTriangle,
+  UserRound, KeyRound, Wrench, Megaphone, Smartphone, Wallet, Save, Eye, EyeOff, ChevronRight, Info, AlertTriangle, ShieldCheck,
 } from 'lucide-react';
+import Securite from './Securite';
 import { PlateformeAdminService } from '../../../services/superAdmin/suiviAdminService';
 import AbonnementAdminService from '../../../services/superAdmin/abonnementAdminService';
 import { useSuperAdmin } from '../../../context/SuperAdminAuthContext';
-import { Chargement, EnTete, Erreur, dateHeure, fcfa, useMessage } from './outils';
+import { Chargement, EnTete, Erreur, Integre, dateHeure, fcfa, useMessage } from './outils';
 
 const SECTIONS = [
   { groupe: 'Mon compte', items: [
@@ -24,7 +27,11 @@ const SECTIONS = [
   { groupe: 'Ventes', items: [
     { id: 'abonnements', titre: 'Abonnements et tarif', icone: Wallet },
   ] },
+  { groupe: 'Console', items: [
+    { id: 'comptes', titre: 'Comptes de la console', icone: ShieldCheck },
+  ] },
 ];
+const GROUPES_COMPTE = ['Mon compte'];
 
 const messageErreur = (e, defaut) => e?.response?.data?.message || defaut;
 
@@ -47,10 +54,18 @@ function Champ({ libelle, aide, children, id }) {
   );
 }
 
-export default function Parametres() {
+export default function Parametres({ mode = 'plateforme' }) {
   const navigate = useNavigate();
   const { superAdmin, refresh, changePassword } = useSuperAdmin();
-  const [section, setSection] = useState('compte');
+  const groupes = SECTIONS.filter((g) => (mode === 'compte' ? GROUPES_COMPTE.includes(g.groupe) : !GROUPES_COMPTE.includes(g.groupe)));
+  const ids = groupes.flatMap((g) => g.items.map((it) => it.id));
+  const [params, setParams] = useSearchParams();
+  const section = ids.includes(params.get('section')) ? params.get('section') : ids[0];
+  const setSection = (id) => {
+    const p = new URLSearchParams(params);
+    if (id === ids[0]) p.delete('section'); else p.set('section', id);
+    setParams(p);
+  };
   const [vueMessage, message] = useMessage();
 
   const [reglages, setReglages] = useState(null);
@@ -102,12 +117,14 @@ export default function Parametres() {
 
   return (
     <div className="su">
-      <EnTete titre="Paramètres" sous="Ton compte et les réglages de toute la plateforme Miyo." />
+      {mode === 'compte'
+        ? <EnTete titre="Mon compte" sous="Ton profil et ton mot de passe pour la console." />
+        : <EnTete titre="Réglages" sous="Les réglages de toute la plateforme Miyo et les comptes de la console." />}
       <Erreur texte={erreur} onRecharger={charger} />
 
       <div className="pa">
         <nav className="pa-menu" aria-label="Sections des paramètres">
-          {SECTIONS.map((g) => (
+          {groupes.map((g) => (
             <div key={g.groupe} className="pa-groupe">
               <p>{g.groupe}</p>
               <ol>
@@ -243,12 +260,14 @@ export default function Parametres() {
             </section>
           )}
 
+          {section === 'comptes' && <Integre><Securite partie="comptes" /></Integre>}
+
           {section === 'abonnements' && (
             <section className="su-panneau pa-carte">
               <header className="pa-tete">
                 <div>
                   <h2><Wallet size={17} /> Abonnements et tarif</h2>
-                  <p>Le prix, la durée de l'essai gratuit et les numéros où les patrons paient se règlent depuis la page Abonnements.</p>
+                  <p>Le prix, la durée de l'essai gratuit et les numéros où les patrons paient se règlent depuis la page Argent.</p>
                 </div>
               </header>
               {abo === null ? <Chargement /> : abo === false ? <p className="pa-texte">Réglages indisponibles.</p> : (
@@ -260,7 +279,7 @@ export default function Parametres() {
                 </ol>
               )}
               <div className="pa-pied">
-                <button type="button" className="su-btn su-btn--primary" onClick={() => navigate('/super-admin/abonnements?reglages=1')}>Modifier le tarif et les paiements <ChevronRight size={15} /></button>
+                <button type="button" className="su-btn su-btn--primary" onClick={() => navigate('/super-admin/argent?reglages=1')}>Modifier le tarif et les paiements <ChevronRight size={15} /></button>
               </div>
             </section>
           )}

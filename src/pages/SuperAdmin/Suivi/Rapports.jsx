@@ -247,7 +247,7 @@ export default function Rapports() {
                     {d.paiements.map((x) => (
                       <tr key={x.id_abonnement}>
                         <td className="n" />
-                        <td><button type="button" className="su-lien" onClick={() => navigate(`/super-admin/utilisateurs/${x.id_utilisateur}`)}>{x.fullname}</button><span className="su-sous">{x.nom_magasin || 'Magasin sans nom'}</span></td>
+                        <td><button type="button" className="su-lien" onClick={() => navigate(`/super-admin/patrons/${x.id_utilisateur}`)}>{x.fullname}</button><span className="su-sous">{x.nom_magasin || 'Magasin sans nom'}</span></td>
                         <td className="r"><strong>{fcfa(x.montant)}</strong><span className="su-sous">{pluriel(x.nb_mois, 'mois', 'mois')}</span></td>
                         <td className="cache-etroit">{dateCourte(x.date_debut)} au {dateCourte(x.date_fin)}</td>
                         <td>{MOYENS[x.moyen_paiement] || x.moyen_paiement || 'Non précisé'}{x.reference && <span className="su-sous">{x.reference}</span>}</td>
@@ -269,7 +269,7 @@ export default function Rapports() {
                     {d.inscrits.map((x) => (
                       <tr key={x.id_utilisateur}>
                         <td className="n" />
-                        <td><button type="button" className="su-lien" onClick={() => navigate(`/super-admin/utilisateurs/${x.id_utilisateur}`)}>{x.fullname}</button>{!x.actif && <span className="su-sous">Compte désactivé</span>}</td>
+                        <td><button type="button" className="su-lien" onClick={() => navigate(`/super-admin/patrons/${x.id_utilisateur}`)}>{x.fullname}</button>{!x.actif && <span className="su-sous">Compte désactivé</span>}</td>
                         <td>{x.nom_magasin || 'Pas encore de magasin'}{x.ville && <span className="su-sous">{x.ville}</span>}</td>
                         <td className="cache-etroit">{x.telephone || '—'}{x.email && <span className="su-sous">{x.email}</span>}</td>
                         <td className="cache-etroit">{x.derniere_connexion ? dateHeure(x.derniere_connexion) : 'Jamais'}</td>

@@ -1,5 +1,7 @@
 // pages/SuperAdmin/Suivi/Securite.jsx
 // Sécurité : comptes de la console, comptes bloqués, connexions récentes.
+// partie = 'connexions' (Journal) : comptes à surveiller et connexions ;
+// partie = 'comptes' (Réglages) : comptes de la console seulement ; sans partie : tout.
 import React, { useState } from 'react';
 import { ShieldCheck, ShieldAlert, Lock, Unlock, LogIn, KeyRound, Users, MonitorSmartphone } from 'lucide-react';
 import SuiviAdminService from '../../../services/superAdmin/suiviAdminService';
@@ -13,7 +15,8 @@ const appareil = (ua) => {
   return os ? `${nav} sur ${os}` : nav;
 };
 
-export default function Securite() {
+export default function Securite({ partie = null }) {
+  const voir = (p) => !partie || partie === p;
   const { donnees, chargement, erreur, recharger } = useChargement(() => SuiviAdminService.securite());
   const [message, afficher] = useMessage();
   const [envoi, setEnvoi] = useState(null);
@@ -40,14 +43,14 @@ export default function Securite() {
 
       {chargement && !d ? <Chargement /> : d && (
         <>
-          <div className="su-chiffres">
-            <Chiffre icone={Users} libelle="Comptes de la console" valeur={nombre(d.admins.length)} sous={`${nombre(d.admins.filter((a) => a.actif).length)} actifs`} />
+          {voir('connexions') && <div className="su-chiffres">
+            {voir('comptes') && <Chiffre icone={Users} libelle="Comptes de la console" valeur={nombre(d.admins.length)} sous={`${nombre(d.admins.filter((a) => a.actif).length)} actifs`} />}
             <Chiffre icone={Lock} libelle="Comptes bloqués" valeur={nombre(bloques.length)} ton={bloques.length ? 'danger' : null} sous="patrons et employés" />
             <Chiffre icone={KeyRound} libelle="Codes faux en cours" valeur={nombre(d.risques.length)} ton={d.risques.length ? 'warn' : null} sous="comptes avec au moins un essai raté" />
             <Chiffre icone={ShieldAlert} libelle="Connexions refusées à la console" valeur={nombre(d.echecs_7j)} ton={d.echecs_7j ? 'warn' : null} sous="sur 7 jours" />
-          </div>
+          </div>}
 
-          <Panneau titre="Patrons et employés à surveiller" sous="Codes faux répétés. Un compte bloqué se débloque seul après quelques minutes, ou tout de suite ici." icone={Lock} compte={d.risques.length} tonCompte={bloques.length ? 'danger' : 'warn'} sansMarge>
+          {voir('connexions') && <Panneau titre="Patrons et employés à surveiller" sous="Codes faux répétés. Un compte bloqué se débloque seul après quelques minutes, ou tout de suite ici." icone={Lock} compte={d.risques.length} tonCompte={bloques.length ? 'danger' : 'warn'} sansMarge>
             {d.risques.length === 0 ? <Etat icone={ShieldCheck} titre="Aucun compte à surveiller" /> : (
               <div className="su-table-wrap">
                 <table className="su-table">
@@ -74,9 +77,9 @@ export default function Securite() {
                 </table>
               </div>
             )}
-          </Panneau>
+          </Panneau>}
 
-          <Panneau titre="Comptes de la console Super Admin" icone={ShieldCheck} sansMarge>
+          {voir('comptes') && <Panneau titre="Comptes de la console Super Admin" icone={ShieldCheck} sansMarge>
             <div className="su-table-wrap">
               <table className="su-table">
                 <thead><tr><th className="n">N°</th><th>Administrateur</th><th>État</th><th>Dernière connexion</th><th className="cache-etroit">Adresse IP</th></tr></thead>
@@ -101,9 +104,9 @@ export default function Securite() {
                 </tbody>
               </table>
             </div>
-          </Panneau>
+          </Panneau>}
 
-          <div className="su-grille">
+          {voir('connexions') && <div className="su-grille">
             <Panneau titre="Connexions à la console" sous="Les 30 dernières, réussies ou refusées" icone={LogIn} sansMarge>
               {d.connexions_console.length === 0 ? <Etat texte="Les connexions seront notées ici à partir de maintenant." /> : (
                 <table className="su-table">
@@ -140,7 +143,7 @@ export default function Securite() {
                 </table>
               )}
             </Panneau>
-          </div>
+          </div>}
         </>
       )}
       {message}

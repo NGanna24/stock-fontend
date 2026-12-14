@@ -89,6 +89,28 @@ class TransfertStockService {
         }
     }
 
+    /** Envoi magasin -> entrepôt : produits de mon magasin en stock → { produits } */
+    static async produitsAEnvoyer(token, id_entrepot) {
+        try {
+            const r = await axios.get(API_URL.TRANSFERT.PRODUITS_A_ENVOYER(id_entrepot), { headers: this._headers(token) });
+            return r.data;
+        } catch (error) {
+            console.error('❌ Produits à envoyer error:', error);
+            throw this.handleError(error);
+        }
+    }
+
+    /** Envoi magasin -> entrepôt : { items: [{ id_produit, id_unite_vente?, quantite }], motif? } */
+    static async createVersEntrepot(token, id_entrepot, data) {
+        try {
+            const r = await axios.post(API_URL.TRANSFERT.VERS_ENTREPOT(id_entrepot), data, { headers: this._headers(token) });
+            return r.data;
+        } catch (error) {
+            console.error('❌ Envoi vers entrepôt error:', error);
+            throw this.handleError(error);
+        }
+    }
+
     /** Actions sur tout un panier (numero_lot) */
     static async actionLot(token, id_entrepot, numero_lot, action, body = {}) {
         try {

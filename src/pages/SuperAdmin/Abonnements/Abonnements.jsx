@@ -10,6 +10,7 @@ import {
   Users, Hourglass, BadgeCheck, Settings2, Plus, Trash2, Package, Store,
 } from "lucide-react";
 import AbonnementAdminService from "../../../services/superAdmin/abonnementAdminService";
+import { useIntegre } from "../Suivi/outils";
 import "./Abonnements.css";
 
 // ==================== OUTILS ====================
@@ -101,6 +102,7 @@ const Abonnements = () => {
   const [selection, setSelection] = useState(null); // id_utilisateur ouvert
   // Lien direct depuis Alertes / Revenus : ?patron=12 ouvre sa fiche d'abonnement
   const [params, setParams] = useSearchParams();
+  const integre = useIntegre();
   useEffect(() => {
     const id = Number(params.get("patron"));
     if (id > 0) {
@@ -163,11 +165,13 @@ const Abonnements = () => {
 
   return (
     <div className="ab-page">
-      <header className="ab-header">
-        <div>
-          <h1 className="ab-title">Abonnements</h1>
-          <p className="ab-subtitle">Enregistre les paiements reçus et suis les échéances de chaque patron</p>
-        </div>
+      <header className={`ab-header ${integre ? "ab-header--integre" : ""}`}>
+        {!integre && (
+          <div>
+            <h1 className="ab-title">Abonnements</h1>
+            <p className="ab-subtitle">Enregistre les paiements reçus et suis les échéances de chaque patron</p>
+          </div>
+        )}
         <div className="ab-header-actions">
           <button className="ab-btn ab-btn--outline" onClick={() => setReglagesOuverts(true)}>
             <Settings2 size={15} /> Moyens de paiement et tarif

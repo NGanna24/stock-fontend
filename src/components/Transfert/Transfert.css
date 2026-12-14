@@ -159,7 +159,24 @@
 
 /* Tableau */
 .trx-wrap { background: #fff; border: 1px solid var(--miyo-border, #e2e8f0); border-radius: 12px; overflow-x: auto; }
-.trx-table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 860px; }
+.trx-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+/* Écrans plus étroits : la date passe sous le numéro, l’entrepôt sous le sens, la quantité se retire (visible dans le détail et le bon) */
+.trx-table .trx-date-sm, .trx-table .trx-ent-sm { display: none; }
+@media (max-width: 1440px) {
+    .trx-table .trx-c-date, .trx-table .trx-c-ent { display: none; }
+    .trx-table .trx-date-sm { display: block; }
+    .trx-table .trx-ent-sm { display: inline; }
+    .trx-table th, .trx-table td { padding-left: 10px; padding-right: 10px; }
+    .trx-table .trx-sub { max-width: 170px; }
+}
+@media (max-width: 1280px) {
+    .trx-table .trx-sub { max-width: 150px; }
+}
+@media (max-width: 1100px) {
+    .trx-table .trx-c-qte { display: none; }
+    .trx-table th, .trx-table td { padding-left: 8px; padding-right: 8px; }
+    .trx-table .trx-sub { max-width: 110px; }
+}
 .trx-table th {
     text-align: left; padding: 11px 14px; font-size: 12px; font-weight: 600; letter-spacing: .03em;
     text-transform: uppercase; color: var(--miyo-text-tertiary, #64748b); background: #f8fafc; border-bottom: 1px solid var(--miyo-border, #e2e8f0); white-space: nowrap;

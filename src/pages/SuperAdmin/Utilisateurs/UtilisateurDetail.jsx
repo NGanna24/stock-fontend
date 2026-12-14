@@ -10,6 +10,7 @@ import {
 import UtilisateurAdminService from "../../../services/superAdmin/utilisateurAdminService";
 import AbonnementAdminService from "../../../services/superAdmin/abonnementAdminService";
 import SuiviAdminService from "../../../services/superAdmin/suiviAdminService";
+import { useIntegre } from "../Suivi/outils";
 import "./UtilisateurDetail.css";
 
 // ==================== UTILS ====================
@@ -41,9 +42,12 @@ const getInitials = (name) => {
 };
 
 // ==================== PAGE ====================
-const UtilisateurDetail = () => {
-  const { id } = useParams();
+// idUtilisateur / onOuvrirMagasin : quand la fiche est affichée dans la fiche patron (onglet « Vue générale »)
+const UtilisateurDetail = ({ idUtilisateur = null, onOuvrirMagasin = null }) => {
+  const { id: idAdresse } = useParams();
+  const id = idUtilisateur || idAdresse;
   const navigate = useNavigate();
+  const integre = useIntegre();
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -119,7 +123,7 @@ const UtilisateurDetail = () => {
           <h2>Impossible de charger l'utilisateur</h2>
           <p>{error}</p>
           <div className="ud-error-actions">
-            <button className="ud-btn ud-btn--outline" onClick={() => navigate("/super-admin/utilisateurs")}>
+            <button className="ud-btn ud-btn--outline" onClick={() => navigate("/super-admin/patrons")}>
               <ArrowLeft size={14} /> Retour
             </button>
             <button className="ud-btn ud-btn--primary" onClick={load}>
@@ -141,9 +145,11 @@ const UtilisateurDetail = () => {
 
       {/* ==================== HEADER ==================== */}
       <header className="ud-header">
-        <button className="ud-btn ud-btn--ghost" onClick={() => navigate("/super-admin/utilisateurs")}>
-          <ArrowLeft size={16} /> Utilisateurs
-        </button>
+        {!integre && (
+          <button className="ud-btn ud-btn--ghost" onClick={() => navigate("/super-admin/patrons")}>
+            <ArrowLeft size={16} /> Patrons
+          </button>
+        )}
 
         <div className="ud-identity">
           <div className="ud-avatar">{getInitials(utilisateur.fullname)}</div>
@@ -236,7 +242,7 @@ const UtilisateurDetail = () => {
             <div className="ud-section-head">
               <h3 className="ud-section-title"><CreditCard size={16} /> Abonnement</h3>
               <button className="ud-btn ud-btn--primary ud-btn--sm"
-                      onClick={() => navigate(`/super-admin/abonnements?patron=${utilisateur.id_utilisateur}`)}>
+                      onClick={() => navigate(`/super-admin/argent?patron=${utilisateur.id_utilisateur}`)}>
                 Prolonger
               </button>
             </div>
@@ -270,7 +276,7 @@ const UtilisateurDetail = () => {
                   <article
                     key={m.id_magasin}
                     className="ud-magasin"
-                    onClick={() => navigate(`/super-admin/magasins/${m.id_magasin}`)}
+                    onClick={() => (onOuvrirMagasin ? onOuvrirMagasin(m.id_magasin) : navigate(`/super-admin/patrons/${utilisateur.id_utilisateur}?onglet=magasin`))}
                   >
                     <div className="ud-magasin-logo">
                       {m.logo_url

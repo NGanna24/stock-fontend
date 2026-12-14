@@ -1,0 +1,28 @@
+/* pages/SuperAdmin/Console/Console.css
+   Console réorganisée : titres de section, fiche patron à onglets, pages intégrées.
+   Mêmes couleurs que les pages de suivi (Suivi.css). */
+
+/* Titre de section dans une page (ex. « À traiter » sur Aujourd'hui) */
+.su .cs-titre { display: flex; align-items: center; gap: 8px; margin: 8px 0 12px; font-size: 17px; font-weight: 800; letter-spacing: -.01em; }
+.su .cs-titre svg { color: var(--brand); }
+.su.vd .vd-ligne--2 { margin-top: 4px; }
+
+/* Fiche patron */
+.su .cs-fiche-haut { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.su .cs-fiche-nom { font-size: 13.5px; font-weight: 600; color: var(--ink-3); }
+.su .cs-select { height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); font: 500 13px inherit; color: var(--ink); }
+
+/* Pages existantes affichées dans un onglet : pas de second fond, pas de second retrait */
+.cs-integre .us-page, .cs-integre .ud-page, .cs-integre .md-page, .cs-integre .ab-page,
+.cs .ab-page { padding: 0; min-height: 0; background: transparent; }
+.cs .ab-header--integre { justify-content: flex-end; margin-bottom: 14px; }
+.cs-integre .ud-header, .cs-integre .md-header { margin-top: 0; }
+.cs-nettoyage { max-width: 760px; }
+
+/* Croissance : villes et position GPS côte à côte */
+.su .cs-villes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 220px); gap: 16px; align-items: center; }
+@media (max-width: 1100px) { .su .cs-villes { grid-template-columns: 1fr; } }
+
+/* « À traiter » : le bouton Rafraîchir de la page suffit */
+.su .cs-traiter .su-tete--integre { display: none; }
+.su .cs-villes .vd-gps { border-top: 0; margin: 0; padding: 0; }

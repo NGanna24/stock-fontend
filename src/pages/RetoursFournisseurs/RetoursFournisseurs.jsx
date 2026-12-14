@@ -137,8 +137,7 @@ const RetoursFournisseurs = () => {
           if (r.success) {
             const liste = r.data || [];
             setDestinations(liste);
-            // Propriétaire d'un entrepôt : on ouvre sur l'entrepôt
-            if (liste.length > 0) setScopeKey(`e:${liste[0].id_entrepot}`);
+            // On reste sur le magasin à l'ouverture : les onglets permettent de passer à un entrepôt.
           }
         } catch (e) { console.error('❌ LoadDestinations error:', e); }
       })();
@@ -155,21 +154,27 @@ const RetoursFournisseurs = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scopeKey]);
 
+  // Numéro de la dernière demande : une réponse arrivée en retard (onglet changé
+  // entre-temps) ne doit pas remplacer la liste de l'onglet affiché.
+  const demandeRetours = useRef(0);
   const loadRetours = async () => {
+    const numero = ++demandeRetours.current;
     setLoading(true);
     setError(null);
     try {
       const response = await RetourFournisseurService.getAllRetours(token, scopeParams);
+      if (numero !== demandeRetours.current) return;
       if (response.success) {
         setRetours(response.data || []);
       } else {
         setError(response.message || 'Erreur lors du chargement');
       }
     } catch (error) {
+      if (numero !== demandeRetours.current) return;
       console.error('❌ LoadRetours error:', error);
       setError(error.message || 'Erreur lors du chargement');
     } finally {
-      setLoading(false);
+      if (numero === demandeRetours.current) setLoading(false);
     }
   };
 
@@ -215,14 +220,8 @@ const RetoursFournisseurs = () => {
         if (res.success) {
           setProduitsRecus(res.data || []);
 
-          const sel = {};
-          (res.data || []).forEach(p => {
-            sel[p.id_produit] = {
-              selected: true,
-              quantite: p.quantite_max_retournable,
-            };
-          });
-          setSelection(sel);
+          // Rien n'est coché d'avance : on choisit soi-même ce qu'on renvoie.
+          setSelection({});
         } else {
           setProduitsRecus([]);
         }
@@ -241,13 +240,19 @@ const RetoursFournisseurs = () => {
   // ACTIONS FORMULAIRE
   // ============================================================
   const toggleProduit = (idProduit) => {
-    setSelection(prev => ({
-      ...prev,
-      [idProduit]: {
-        ...prev[idProduit],
-        selected: !prev[idProduit]?.selected,
-      }
-    }));
+    setSelection(prev => {
+      const actuel = prev[idProduit] || {};
+      const coche = !actuel.selected;
+      return {
+        ...prev,
+        [idProduit]: {
+          ...actuel,
+          selected: coche,
+          // Coché sans quantité : 1 par défaut, à ajuster
+          quantite: coche && !(actuel.quantite > 0) ? 1 : actuel.quantite,
+        }
+      };
+    });
   };
 
   // Quantité en unité de base (cartons + pièces déjà additionnés). On ne la
@@ -605,8 +610,8 @@ const RetoursFournisseurs = () => {
               <th>Retour</th>
               <th>Fournisseur</th>
               <th className="rfo-hide">Motif</th>
-              <th className="vt-th-right">Montant</th>
-              <th>Statut</th>
+              <th className="vt-th-right rfo-col-montant">Montant</th>
+              <th className="rfo-col-statut">Statut</th>
               <th className="vt-th-right">Actions</th>
             </tr>
           </thead>
@@ -618,18 +623,22 @@ const RetoursFournisseurs = () => {
                   <td>
                     <button type="button" className="vt-link vt-cell-main" onClick={() => handleView(r)}>{r.numero_retour}</button>
                     <div className="vt-cell-sub">{dateFR(r.date_retour)}</div>
+                    <div className="rfo-statut-sm"><StatutRF statut={r.statut} /></div>
                   </td>
-                  <td><div className="vt-cell-main vt-cell-main--plain">{r.fournisseur_nom || '-'}</div></td>
-                  <td className="rfo-hide">{getMotifLabel(r.motif_retour)}</td>
-                  <td className="vt-td-right"><span className="vt-num vt-strong">{formatMontant(r.montant_total)}</span></td>
                   <td>
+                    <div className="vt-cell-main vt-cell-main--plain">{r.fournisseur_nom || '-'}</div>
+                    <div className="vt-cell-sub rfo-montant-sm">{formatMontant(r.montant_total)}</div>
+                  </td>
+                  <td className="rfo-hide">{getMotifLabel(r.motif_retour)}</td>
+                  <td className="vt-td-right rfo-col-montant"><span className="vt-num vt-strong">{formatMontant(r.montant_total)}</span></td>
+                  <td className="rfo-col-statut">
                     {updatingStatut === r.id_retour
                       ? <span className="vt-muted"><Loader size={13} className="vt-spin" /> Mise à jour</span>
                       : <StatutRF statut={r.statut} />}
                   </td>
                   <td className="vt-td-right">
                     <div className="vt-actions">
-                      <button type="button" className="vt-iconbtn vt-iconbtn--sm" onClick={() => handleView(r)}
+                      <button type="button" className="vt-iconbtn vt-iconbtn--sm rfo-voir" onClick={() => handleView(r)}
                               aria-label={`Voir le retour ${r.numero_retour}`} title="Voir le détail"><Eye size={15} /></button>
                       <ActionsMenu label={`Autres actions pour ${r.numero_retour}`} items={actionsDe(r)} width={220} />
                     </div>

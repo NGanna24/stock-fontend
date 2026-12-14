@@ -411,3 +411,17 @@ button.su-chiffre.is-on { border-color: var(--brand); background: var(--brand-so
   .vd-tuiles { grid-template-columns: minmax(0, 1fr); }
 }
 .su-panneau-tete .su-lien { display: inline-flex; align-items: center; gap: 2px; font-size: 13px; }
+
+/* ---------- Console réorganisée : onglets et pages intégrées ---------- */
+.su-onglets { display: flex; gap: 4px; flex-wrap: wrap; border-bottom: 1px solid var(--line); margin: -4px 0 20px; }
+.su-onglets button {
+    display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 14px; margin-bottom: -1px;
+    border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--ink-3);
+    font: 600 13.5px/1 inherit; cursor: pointer; white-space: nowrap;
+}
+.su-onglets button:hover { color: var(--ink); }
+.su-onglets button.is-on { color: var(--brand-dark); border-bottom-color: var(--brand); }
+.su-onglets button svg { flex: none; }
+.su-tete--integre { justify-content: flex-end; margin-bottom: 14px; }
+/* Une page de suivi affichée dans une autre : pas de second fond ni de second retrait */
+.su .su { padding: 0; min-height: 0; background: transparent; }

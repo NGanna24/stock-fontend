@@ -8,8 +8,9 @@
 .rfo .vt-seg.rfo-scope { display: inline-flex; flex-wrap: wrap; margin-bottom: 14px; }
 .rfo .vt-seg.rfo-scope button { width: auto; display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; white-space: nowrap; }
 .rfo .rfo-scope small { color: var(--ink-3); font-size: 12px; }
+.rfo .rfo-scope button[aria-pressed="true"] small { color: inherit; opacity: .85; }
 
-.rfo-table { min-width: 760px; }
+.rfo-table { min-width: 0; }
 .rfo-table th:nth-child(1) { width: 17%; }
 .rfo-table th:nth-child(4) { width: 15%; }
 .rfo-table th:nth-child(5) { width: 18%; }
@@ -28,12 +29,25 @@
 
 .vt .rfo-pdf { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
-@media (max-width: 900px) {
+/* Écrans moyens (menu latéral ouvert) : on retire le motif pour garder la colonne Actions visible */
+@media (max-width: 1200px) {
   .rfo-hide { display: none; }
-  .rfo-table { min-width: 560px; }
 }
 @media (max-width: 640px) {
   .vt .rfo-hide-sm { display: none; }
+}
+
+/* Téléphone : le statut passe sous le numéro, le fournisseur peut aller à la ligne */
+.rfo-statut-sm { display: none; margin-top: 4px; }
+.rfo-table .rfo-montant-sm { display: none; font-weight: 600; color: var(--ink); }
+@media (max-width: 640px) {
+  .rfo-table .rfo-col-statut, .rfo-table .rfo-col-montant, .rfo .rfo-voir { display: none; }
+  .rfo-statut-sm, .rfo-table .rfo-montant-sm { display: block; }
+  .vt .vt-table.rfo-table td, .vt .vt-table.rfo-table th { white-space: normal; padding-left: 8px; padding-right: 8px; }
+  .vt .vt-table.rfo-table th:last-child { width: 40px; font-size: 0; }
+  .vt .rfo-table .rfo-montant-sm { white-space: nowrap; }
+  .rfo-table th:nth-child(1) { width: auto; }
+  .vt .rfo-table .vt-cell-main, .vt .rfo-table .vt-cell-sub { white-space: normal; overflow-wrap: break-word; }
 }
 
 /* Saisie du retour en cartons + pièces */

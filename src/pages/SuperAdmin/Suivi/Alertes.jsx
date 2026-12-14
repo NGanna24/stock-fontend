@@ -23,8 +23,8 @@ export default function Alertes() {
 
   const d = donnees || {};
   const n = (cle) => (d[cle] || []).length;
-  const abonnement = (id) => navigate(`/super-admin/abonnements?patron=${id}`);
-  const patron = (id) => navigate(`/super-admin/utilisateurs/${id}`);
+  const abonnement = (id) => navigate(`/super-admin/argent?patron=${id}`);
+  const patron = (id) => navigate(`/super-admin/patrons/${id}`);
 
   const debloquer = async (b) => {
     setEnvoi(`${b.type}-${b.id}`);
@@ -89,7 +89,7 @@ export default function Alertes() {
         <td className="nw">{[m.quartier, m.ville].filter(Boolean).join(', ') || 'Adresse non renseignée'}</td>
         <td />
         <td className="cache-etroit" />
-        <td className="r"><button type="button" className="su-btn su-btn--sm" onClick={() => navigate(`/super-admin/magasins/${m.id_magasin}`)}>Voir le magasin</button></td>
+        <td className="r"><button type="button" className="su-btn su-btn--sm" onClick={() => navigate(`/super-admin/patrons/${m.id_utilisateur}?onglet=magasin`)}>Voir le magasin</button></td>
       </tr>
     ),
   };

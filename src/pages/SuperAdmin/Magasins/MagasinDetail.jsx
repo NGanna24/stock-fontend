@@ -12,6 +12,7 @@ import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
 import L from "leaflet";
 import MagasinAdminService from "../../../services/superAdmin/magasinAdminService";
 import NettoyageMagasin from "./NettoyageMagasin";
+import { useIntegre } from "../Suivi/outils";
 import "leaflet/dist/leaflet.css";
 import "./MagasinDetail.css";
 import { libelleRegime } from '../../../config/regimesFiscaux';
@@ -47,9 +48,13 @@ const buildIcon = (m) => {
 };
 
 // ==================== PAGE ====================
-const MagasinDetail = () => {
-  const { id } = useParams();
+// idMagasin / sansNettoyage : quand la fiche est affichée dans la fiche patron (onglet « Magasin »),
+// l'effacement des données de test a alors son propre onglet.
+const MagasinDetail = ({ idMagasin = null, sansNettoyage = false }) => {
+  const { id: idAdresse } = useParams();
+  const id = idMagasin || idAdresse;
   const navigate = useNavigate();
+  const integre = useIntegre();
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -173,7 +178,7 @@ const MagasinDetail = () => {
           <h2>Impossible de charger le magasin</h2>
           <p>{error}</p>
           <div className="md-error-actions">
-            <button className="md-btn md-btn--outline" onClick={() => navigate("/super-admin/magasins")}>
+            <button className="md-btn md-btn--outline" onClick={() => navigate("/super-admin/patrons")}>
               <ArrowLeft size={14} /> Retour
             </button>
             <button className="md-btn md-btn--primary" onClick={load}>
@@ -195,9 +200,11 @@ const MagasinDetail = () => {
 
       {/* ==================== HEADER ==================== */}
       <header className="md-header">
-        <button className="md-btn md-btn--ghost" onClick={() => navigate("/super-admin/magasins")}>
-          <ArrowLeft size={16} /> Magasins
-        </button>
+        {!integre && (
+          <button className="md-btn md-btn--ghost" onClick={() => navigate("/super-admin/patrons")}>
+            <ArrowLeft size={16} /> Patrons
+          </button>
+        )}
 
         <div className="md-identity">
           <div className="md-logo">
@@ -349,13 +356,15 @@ const MagasinDetail = () => {
           <section className="md-section">
             <div className="md-section-head">
               <h3 className="md-section-title"><User size={16} /> Patron</h3>
-              <button
-                className="md-btn md-btn--sm md-btn--ghost"
-                onClick={() => navigate(`/super-admin/utilisateurs/${magasin.id_utilisateur}`)}
-                title="Voir la fiche utilisateur"
-              >
-                <ExternalLink size={12} /> Fiche
-              </button>
+              {!integre && (
+                <button
+                  className="md-btn md-btn--sm md-btn--ghost"
+                  onClick={() => navigate(`/super-admin/patrons/${magasin.id_utilisateur}`)}
+                  title="Voir la fiche du patron"
+                >
+                  <ExternalLink size={12} /> Fiche
+                </button>
+              )}
             </div>
             <div className="md-patron">
               <div className="md-patron-avatar">
@@ -396,7 +405,7 @@ const MagasinDetail = () => {
           </section>
 
           {/* Après une formation : effacer les essais ou supprimer le magasin */}
-          <NettoyageMagasin magasin={magasin} onEfface={load} />
+          {!sansNettoyage && <NettoyageMagasin magasin={magasin} onEfface={load} />}
         </div>
       </div>
 

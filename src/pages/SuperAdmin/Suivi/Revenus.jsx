@@ -26,7 +26,7 @@ export default function Revenus() {
   return (
     <div className="su">
       <EnTete titre="Revenus" sous="L'argent des abonnements Miyo, encaissé et attendu." chargement={chargement} onRecharger={recharger}>
-        <button type="button" className="su-btn" onClick={() => navigate('/super-admin/abonnements')}><Wallet size={15} /> Abonnements</button>
+        <button type="button" className="su-btn" onClick={() => navigate('/super-admin/argent')}><Wallet size={15} /> Encaisser un paiement</button>
       </EnTete>
       <Erreur texte={erreur} onRecharger={recharger} />
 
@@ -73,7 +73,7 @@ export default function Revenus() {
                     {d.derniers.map((p) => (
                       <tr key={p.id_abonnement}>
                         <td className="n" />
-                        <td><button type="button" className="su-lien" onClick={() => navigate(`/super-admin/abonnements?patron=${p.id_utilisateur}`)}>{p.fullname}</button><span className="su-sous">{p.nom_magasin || 'Magasin sans nom'}</span></td>
+                        <td><button type="button" className="su-lien" onClick={() => navigate(`/super-admin/argent?patron=${p.id_utilisateur}`)}>{p.fullname}</button><span className="su-sous">{p.nom_magasin || 'Magasin sans nom'}</span></td>
                         <td className="r"><span className="su-principal">{fcfa(p.montant)}</span><span className="su-sous">{pluriel(p.nb_mois, 'mois', 'mois')}</span></td>
                         <td className="nw">{dateCourte(p.date_debut)} au {dateCourte(p.date_fin)}</td>
                         <td className="cache-etroit">{MOYENS[p.moyen_paiement] || p.moyen_paiement || '-'}{p.reference ? <span className="su-sous">Réf. {p.reference}</span> : null}</td>

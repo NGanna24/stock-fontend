@@ -9,6 +9,7 @@ import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
 import L from "leaflet";
 import MagasinAdminService from "../../../services/superAdmin/magasinAdminService";
 import "leaflet/dist/leaflet.css";
+import { useIntegre } from "../Suivi/outils";
 import "./Carte.css";
 
 // ==================== UTILS ====================
@@ -53,6 +54,7 @@ const FitAllButton = ({ magasins }) => {
 // ==================== PAGE ====================
 const Carte = () => {
   const navigate = useNavigate();
+  const integre = useIntegre();
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -126,9 +128,11 @@ const Carte = () => {
       {/* ==================== HEADER ==================== */}
       <header className="ct-header">
         <div className="ct-header-left">
-          <h1 className="ct-title">
-            <MapPin size={20} /> Carte globale
-          </h1>
+          {!integre && (
+            <h1 className="ct-title">
+              <MapPin size={20} /> Carte globale
+            </h1>
+          )}
           <p className="ct-subtitle">
             {magasins.length} magasin{magasins.length > 1 ? "s" : ""} géolocalisé{magasins.length > 1 ? "s" : ""}
             {hasFilters && ` • ${filtered.length} affiché${filtered.length > 1 ? "s" : ""}`}
@@ -198,7 +202,7 @@ const Carte = () => {
           <MapPinOff size={48} />
           <h3>Aucun magasin géolocalisé</h3>
           <p>Les boutiques apparaîtront ici dès qu'elles auront renseigné leur position GPS.</p>
-          <button className="ct-btn ct-btn--outline" onClick={() => navigate("/super-admin/magasins")}>
+          <button className="ct-btn ct-btn--outline" onClick={() => navigate("/super-admin/patrons")}>
             <Store size={14} /> Voir tous les magasins
           </button>
         </div>

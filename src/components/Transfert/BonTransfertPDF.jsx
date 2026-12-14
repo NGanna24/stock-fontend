@@ -95,6 +95,8 @@ const Champ = ({ label, dernier }) => (
 
 export default function BonTransfertPDF({ transfert: t }) {
     const magasin = t.magasin_nom || t.demandeur_nom;
+    // Envoi magasin -> entrepôt : expéditeur et destinataire sont inversés
+    const inverse = t.sens === 'vers_entrepot';
     const lignes = t.lignes && t.lignes.length > 0 ? t.lignes : [t];
     const avecEquivalent = lignes.some((l) => equivalentLisible(l));
     const adresseEntrepot = [t.entrepot_adresse, t.entrepot_ville].filter(Boolean).join(', ');
@@ -105,8 +107,10 @@ export default function BonTransfertPDF({ transfert: t }) {
             <Page size="A4" style={s.page}>
                 <View style={s.top}>
                     <View style={s.emetteur}>
-                        <Text style={s.emetteurNom}>{t.entrepot_nom}</Text>
-                        {adresseEntrepot ? <Text style={s.petit}>{adresseEntrepot}</Text> : null}
+                        <Text style={s.emetteurNom}>{inverse ? magasin : t.entrepot_nom}</Text>
+                        {inverse
+                            ? (t.magasin_ville ? <Text style={s.petit}>{t.magasin_ville}</Text> : null)
+                            : (adresseEntrepot ? <Text style={s.petit}>{adresseEntrepot}</Text> : null)}
                     </View>
                     <View style={s.titreBloc}>
                         <Text style={s.titre}>BON DE TRANSFERT</Text>
@@ -133,20 +137,30 @@ export default function BonTransfertPDF({ transfert: t }) {
                     </View>
                 </View>
 
-                <View style={s.parties}>
-                    <View style={s.partie}>
-                        <Text style={s.etiquette}>EXPÉDITEUR · ENTREPÔT</Text>
-                        <Text style={s.partieNom}>{t.entrepot_nom}</Text>
-                        {adresseEntrepot ? <Text style={s.petit}>{adresseEntrepot}</Text> : null}
-                    </View>
-                    <View style={s.fleche}><Text style={s.flecheTxt}>{'>'}</Text></View>
-                    <View style={s.partie}>
-                        <Text style={s.etiquette}>DESTINATAIRE · MAGASIN</Text>
-                        <Text style={s.partieNom}>{magasin}</Text>
-                        {t.magasin_ville ? <Text style={s.petit}>{t.magasin_ville}</Text> : null}
-                        {t.demandeur_nom && t.magasin_nom ? <Text style={s.petit}>Demandeur : {t.demandeur_nom}</Text> : null}
-                    </View>
-                </View>
+                {(() => {
+                    const blocEntrepot = (role) => (
+                        <View style={s.partie}>
+                            <Text style={s.etiquette}>{role} · ENTREPÔT</Text>
+                            <Text style={s.partieNom}>{t.entrepot_nom}</Text>
+                            {adresseEntrepot ? <Text style={s.petit}>{adresseEntrepot}</Text> : null}
+                        </View>
+                    );
+                    const blocMagasin = (role) => (
+                        <View style={s.partie}>
+                            <Text style={s.etiquette}>{role} · MAGASIN</Text>
+                            <Text style={s.partieNom}>{magasin}</Text>
+                            {t.magasin_ville ? <Text style={s.petit}>{t.magasin_ville}</Text> : null}
+                            {t.demandeur_nom && t.magasin_nom ? <Text style={s.petit}>Demandeur : {t.demandeur_nom}</Text> : null}
+                        </View>
+                    );
+                    return (
+                        <View style={s.parties}>
+                            {inverse ? blocMagasin('EXPÉDITEUR') : blocEntrepot('EXPÉDITEUR')}
+                            <View style={s.fleche}><Text style={s.flecheTxt}>{'>'}</Text></View>
+                            {inverse ? blocEntrepot('DESTINATAIRE') : blocMagasin('DESTINATAIRE')}
+                        </View>
+                    );
+                })()}
 
                 <View style={s.tableau}>
                     <View style={s.tHead}>
@@ -196,7 +210,7 @@ export default function BonTransfertPDF({ transfert: t }) {
 
                 <View style={s.signatures} wrap={false}>
                     <View style={s.sign}>
-                        <Text style={s.signTitre}>Gérant de l'entrepôt</Text>
+                        <Text style={s.signTitre}>{inverse ? 'Magasin expéditeur' : "Gérant de l'entrepôt"}</Text>
                         <Text style={s.signSous}>Remise · date et signature</Text>
                         <CachetSignature type="bon_transfert" style={{ justifyContent: 'flex-start', marginTop: 6 }} />
                     </View>
@@ -205,13 +219,15 @@ export default function BonTransfertPDF({ transfert: t }) {
                         <Text style={s.signSous}>Prise en charge · date et signature</Text>
                     </View>
                     <View style={[s.sign, s.signDernier]}>
-                        <Text style={s.signTitre}>Magasin destinataire</Text>
+                        <Text style={s.signTitre}>{inverse ? 'Entrepôt destinataire' : 'Magasin destinataire'}</Text>
                         <Text style={s.signSous}>Réception · date et signature</Text>
                     </View>
                 </View>
 
                 <View style={s.pied} fixed>
-                    <Text style={s.piedTxt}>À présenter au gérant de l'entrepôt. Ce bon n'est valable qu'une seule fois.</Text>
+                    <Text style={s.piedTxt}>{inverse
+                        ? "À remettre au gérant de l'entrepôt avec la marchandise. Ce bon n'est valable qu'une seule fois."
+                        : "À présenter au gérant de l'entrepôt. Ce bon n'est valable qu'une seule fois."}</Text>
                     <Text style={s.piedTxt}>N° {t.numero_transfert}</Text>
                 </View>
             </Page>

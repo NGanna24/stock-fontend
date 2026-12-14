@@ -153,11 +153,16 @@
 .us-spinner { width: 32px; height: 32px; border: 3px solid var(--line); border-top-color: var(--brand); border-radius: 50%; animation: us-spin .8s linear infinite; }
 
 /* RESPONSIVE */
-@media (max-width: 1280px) {
+/* Le menu de gauche prend de la place : les colonnes secondaires partent avant que le tableau déborde
+   (le téléphone reste visible sous le nom) */
+@media (max-width: 1600px) {
     .us-table th:nth-child(8), .us-table td:nth-child(8) { display: none; }
 }
-@media (max-width: 1100px) {
+@media (max-width: 1440px) {
     .us-table th:nth-child(3), .us-table td:nth-child(3) { display: none; }
+}
+@media (max-width: 1100px) {
+    .us-table th:nth-child(6), .us-table td:nth-child(6) { display: none; }
 }
 @media (max-width: 900px) {
     .us-table th:nth-child(7), .us-table td:nth-child(7) { display: none; }
@@ -179,3 +184,6 @@
 .us-abo--essai   { background: #F5F5F4; color: #44403C; }
 .us-abo--bientot { background: #FEF3C7; color: #92400E; }
 .us-abo--expire  { background: #FEE2E2; color: #991B1B; }
+
+/* Vue carte : la carte de tous les magasins, dans la page Patrons */
+.us-carte .ct-page { padding: 0; background: transparent; height: calc(100vh - 210px); min-height: 460px; }

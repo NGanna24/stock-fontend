@@ -1,6 +1,8 @@
 // pages/Transferts/Transferts.jsx
 //
-// Vue centrale des transferts ENTREPÔT -> MON MAGASIN, tous entrepôts confondus.
+// Vue centrale des transferts entre MON MAGASIN et les entrepôts, tous entrepôts confondus.
+//   - « Faire venir » : entrepôt -> mon magasin ;
+//   - « Envoyer vers un entrepôt » : mon magasin -> entrepôt (ModalEnvoiEntrepot).
 //   - Propriétaire d'un entrepôt : approuve / refuse les demandes de ses membres.
 //   - Membre : suit ses demandes et peut les annuler tant qu'elles sont en attente.
 //   - « Nouveau transfert » : choisir un entrepôt, cocher les produits, puis le panier
@@ -9,11 +11,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-    Plus, Warehouse, Loader, Search, X, Check, AlertTriangle, Store,
+    Plus, Warehouse, Loader, Search, X, Check, AlertTriangle, Store, Send,
 } from 'lucide-react';
 import TrModal, { fmtNum } from '../../components/Transfert/TrModal';
 import TransfertsEntrepot from '../../components/Transfert/TransfertsEntrepot';
 import ModalTransfertLot from '../../components/Transfert/ModalTransfertLot';
+import ModalEnvoiEntrepot from '../../components/Transfert/ModalEnvoiEntrepot';
 import TransfertStockService from '../../services/transfertStockService';
 import ProduitEntrepotService from '../../services/produitEntrepotService';
 import { useUser } from '../../context/AuthContext';
@@ -90,7 +93,7 @@ function ModalChoixProduits({ token, entrepots, entrepotInitial, onClose, onCont
         <TrModal
             wide
             onClose={onClose}
-            title="Nouveau transfert"
+            title="Faire venir au magasin"
             subtitle="Choisissez l'entrepôt puis cochez les produits à faire venir dans votre magasin"
             footer={
                 <>
@@ -203,6 +206,7 @@ export default function Transferts() {
     const [toast, setToast] = useState(null); // { type, message }
     const [choixOuvert, setChoixOuvert] = useState(false);
     const [panier, setPanier] = useState(null);             // { entrepot, produits }
+    const [envoiOuvert, setEnvoiOuvert] = useState(false);  // magasin -> entrepôt
 
     const toastTimer = useRef(null);
     const showToast = useCallback((type, message) => {
@@ -247,7 +251,7 @@ export default function Transferts() {
     if (mesEntrepots.length === 0) {
         return (
             <Page className="trp">
-                <PageHead title="Transferts" sub="Faites venir du stock de vos entrepôts vers votre magasin" />
+                <PageHead title="Transferts" sub="Déplacez du stock entre votre magasin et vos entrepôts" />
                 <div className="vt-table-wrap trp-vide">
                     <Empty icon={Warehouse} title="Vous n'avez encore aucun entrepôt"
                            text="Créez un entrepôt ou rejoignez-en un avec son code d'accès pour pouvoir transférer du stock.">
@@ -265,12 +269,15 @@ export default function Transferts() {
         <Page className="trp">
             <PageHead title="Transferts"
                       sub={<>
-                          Du stock de vos entrepôts vers votre magasin
+                          Entre votre magasin et vos entrepôts
                           {aApprouver > 0 && <> · <b className="trp-alert">{aApprouver} demande{aApprouver > 1 ? 's' : ''} à approuver</b></>}
                           {mesEnAttente > 0 && <> · {mesEnAttente} en attente d'approbation</>}
                       </>}>
+                <button type="button" className="vt-btn" onClick={() => setEnvoiOuvert(true)}>
+                    <Send size={16} /> Envoyer vers un entrepôt
+                </button>
                 <button type="button" className="vt-btn vt-btn--primary" onClick={() => setChoixOuvert(true)}>
-                    <Plus size={16} /> Nouveau transfert
+                    <Plus size={16} /> Faire venir au magasin
                 </button>
             </PageHead>
 
@@ -348,6 +355,23 @@ export default function Transferts() {
                         const liste = res?.data || [];
                         const applique = liste.length > 0 && liste.every((r) => r.statut === 'valide');
                         showToast('success', res?.message || (applique ? 'Transferts effectués' : 'Demandes envoyées'));
+                        setReloadKey((k) => k + 1);
+                        refreshCompteurs();
+                    }}
+                />
+            )}
+
+            {/* ---------- Envoi magasin -> entrepôt ---------- */}
+            {envoiOuvert && (
+                <ModalEnvoiEntrepot
+                    token={token}
+                    entrepots={mesEntrepots}
+                    entrepotInitial={selection}
+                    onClose={() => setEnvoiOuvert(false)}
+                    onError={(msg) => showToast('error', msg)}
+                    onCreated={(res) => {
+                        setEnvoiOuvert(false);
+                        showToast('success', res?.message || 'Envoi enregistré');
                         setReloadKey((k) => k + 1);
                         refreshCompteurs();
                     }}

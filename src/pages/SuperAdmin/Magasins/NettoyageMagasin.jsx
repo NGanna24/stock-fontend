@@ -353,7 +353,7 @@ function FenetreNettoyage({ mode, magasin, onClose, onEfface }) {
           {etape === 4 ? (
             <button
               className="md-btn md-btn--primary"
-              onClick={() => (supprimer ? navigate("/super-admin/magasins") : onClose())}
+              onClick={() => (supprimer ? navigate("/super-admin/patrons") : onClose())}
             >
               {supprimer ? "Retour à la liste des magasins" : "Fermer"}
             </button>

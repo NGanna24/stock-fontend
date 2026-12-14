@@ -5,14 +5,15 @@ import { useSuperAdmin } from "../../../context/SuperAdminAuthContext";
 import ConfirmModal from "../../ConfirmModal/ConfirmModal";
 import { findSuperAdminEntry, SUPER_ADMIN_MENU } from "../Sidebar/Sidebar";
 import {
-  Search, Settings, ChevronDown, LogOut, User, Lock,
-  Shield, CheckCircle, X, LayoutDashboard, AlertTriangle
+  Search, Settings, ChevronDown, LogOut, User,
+  Shield, CheckCircle, X, Sun, AlertTriangle, Store, Loader2
 } from "lucide-react";
+import SuiviAdminService from "../../../services/superAdmin/suiviAdminService";
 import "./Header.css";
 
 // Pages hors menu
 const EXTRA_TITLES = {
-  "/parametres": "Paramètres",
+  "/compte": "Mon compte",
 };
 
 const SuperAdminHeader = () => {
@@ -27,6 +28,34 @@ const SuperAdminHeader = () => {
 
   const profileRef = useRef(null);
   const inputRef = useRef(null);
+  const searchRef = useRef(null);
+
+  // Recherche globale : patrons et magasins (nom, téléphone, e-mail, magasin, ville)
+  const [resultats, setResultats] = useState([]);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [indexActif, setIndexActif] = useState(0);
+  useEffect(() => {
+    const q = searchTerm.trim();
+    if (q.length < 2) { setResultats([]); setSearching(false); return undefined; }
+    setSearching(true);
+    let actif = true;
+    const t = setTimeout(() => {
+      SuiviAdminService.recherche(q)
+        .then((r) => { if (actif) { setResultats(r?.resultats || []); setIndexActif(0); } })
+        .catch(() => { if (actif) setResultats([]); })
+        .finally(() => { if (actif) setSearching(false); });
+    }, 250);
+    return () => { actif = false; clearTimeout(t); };
+  }, [searchTerm]);
+
+  const ouvrirPatron = (r) => {
+    navigate(`${basePath}/patrons/${r.id_utilisateur}`);
+    setSearchTerm("");
+    setResultats([]);
+    setSearchOpen(false);
+    inputRef.current?.blur();
+  };
 
   // ✅ Nom depuis le contexte super-admin
   const userName = superAdmin?.fullname || "Super Admin";
@@ -37,7 +66,7 @@ const SuperAdminHeader = () => {
 
   /* ---------- Fil d'Ariane ---------- */
   const crumb = useMemo(() => {
-    const rel = location.pathname.replace(basePath, "").replace(/\/+$/, "") || "/dashboard";
+    const rel = location.pathname.replace(basePath, "").replace(/\/+$/, "") || "/aujourdhui";
     const entry = findSuperAdminEntry(rel, SUPER_ADMIN_MENU);
     if (entry) {
       return {
@@ -55,6 +84,9 @@ const SuperAdminHeader = () => {
     const onDown = (e) => {
       if (profileRef.current && !profileRef.current.contains(e.target)) {
         setShowDropdown(false);
+      }
+      if (searchRef.current && !searchRef.current.contains(e.target)) {
+        setSearchOpen(false);
       }
     };
     const onKey = (e) => {
@@ -100,9 +132,10 @@ const SuperAdminHeader = () => {
 
   /* ---------- Recherche ---------- */
   const handleSearch = (e) => {
-    if (e.key === "Enter" && searchTerm.trim()) {
-      console.log("Recherche admin :", searchTerm.trim());
-    }
+    if (e.key === "ArrowDown") { e.preventDefault(); setIndexActif((i) => Math.min(i + 1, resultats.length - 1)); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setIndexActif((i) => Math.max(i - 1, 0)); }
+    else if (e.key === "Enter" && resultats[indexActif]) ouvrirPatron(resultats[indexActif]);
+    else if (e.key === "Escape") { setSearchOpen(false); inputRef.current?.blur(); }
   };
 
   const clearSearch = () => {
@@ -134,18 +167,52 @@ const SuperAdminHeader = () => {
         </span>
 
         {/* Recherche */}
-        <div className="sa-hd-search">
+        <div className="sa-hd-search" ref={searchRef}>
           <Search size={18} className="sa-hd-search-icon" />
           <input
             ref={inputRef}
             type="text"
-            placeholder="Rechercher un patron, un magasin, une facture…"
+            placeholder="Rechercher un patron, un magasin, un téléphone…"
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => { setSearchTerm(e.target.value); setSearchOpen(true); }}
+            onFocus={() => setSearchOpen(true)}
             onKeyDown={handleSearch}
             aria-label="Recherche globale admin"
+            aria-expanded={searchOpen && searchTerm.trim().length >= 2}
+            aria-controls="sa-hd-resultats"
             autoComplete="off"
           />
+          {searchOpen && searchTerm.trim().length >= 2 && (
+            <div className="sa-hd-resultats" id="sa-hd-resultats" role="listbox">
+              {searching && resultats.length === 0 ? (
+                <p className="sa-hd-resultats-vide"><Loader2 size={15} className="sa-hd-spin" /> Recherche…</p>
+              ) : resultats.length === 0 ? (
+                <p className="sa-hd-resultats-vide">Aucun patron ne correspond à « {searchTerm.trim()} »</p>
+              ) : (
+                <ol>
+                  {resultats.map((r, i) => (
+                    <li key={r.id_utilisateur}>
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={i === indexActif}
+                        className={i === indexActif ? "is-actif" : ""}
+                        onMouseEnter={() => setIndexActif(i)}
+                        onClick={() => ouvrirPatron(r)}
+                      >
+                        <span className="sa-hd-res-n">{i + 1}</span>
+                        <span className="sa-hd-res-txt">
+                          <strong>{r.fullname}</strong>
+                          <small><Store size={11} /> {r.nom_magasin || "Magasin sans nom"}{r.ville ? ` · ${r.ville}` : ""} · {r.telephone}</small>
+                        </span>
+                        {!r.actif && <span className="sa-hd-res-tag">Désactivé</span>}
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </div>
+          )}
           {searchTerm && (
             <button className="sa-hd-search-clear" onClick={clearSearch} aria-label="Effacer">
               <X size={14} />
@@ -158,18 +225,18 @@ const SuperAdminHeader = () => {
         <div className="sa-hd-actions">
           <button
             className="sa-hd-btn"
-            onClick={() => go("/alertes")}
-            title="Alertes plateforme"
-            aria-label="Alertes"
+            onClick={() => go("/aujourdhui")}
+            title="À traiter aujourd'hui"
+            aria-label="À traiter"
           >
             <AlertTriangle size={20} />
           </button>
 
           <button
             className="sa-hd-btn"
-            onClick={() => go("/parametres")}
-            title="Paramètres système"
-            aria-label="Paramètres"
+            onClick={() => go("/reglages")}
+            title="Réglages de la plateforme"
+            aria-label="Réglages"
           >
             <Settings size={20} />
           </button>
@@ -204,26 +271,34 @@ const SuperAdminHeader = () => {
                   <button
                     className="sa-hd-menu-item"
                     role="menuitem"
-                    onClick={() => go("/dashboard")}
+                    onClick={() => go("/aujourdhui")}
                   >
-                    <LayoutDashboard size={17} />
-                    <span>Vue d'ensemble</span>
+                    <Sun size={17} />
+                    <span>Aujourd'hui</span>
                   </button>
                   <button
                     className="sa-hd-menu-item"
                     role="menuitem"
-                    onClick={() => go("/parametres")}
+                    onClick={() => go("/compte")}
                   >
                     <User size={17} />
-                    <span>Mon profil</span>
+                    <span>Mon compte</span>
                   </button>
                   <button
                     className="sa-hd-menu-item"
                     role="menuitem"
-                    onClick={() => go("/securite")}
+                    onClick={() => go("/journal?onglet=connexions")}
                   >
                     <Shield size={17} />
-                    <span>Sécurité</span>
+                    <span>Connexions</span>
+                  </button>
+                  <button
+                    className="sa-hd-menu-item"
+                    role="menuitem"
+                    onClick={() => go("/reglages")}
+                  >
+                    <Settings size={17} />
+                    <span>Réglages</span>
                   </button>
                   <div className="sa-hd-menu-sep" />
                   <button

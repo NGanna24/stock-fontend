@@ -26,7 +26,7 @@ const SuperAdminLogin = () => {
   // Si déjà connecté → redirection dashboard
   useEffect(() => {
     if (isInitialized && isAuthenticated) {
-      navigate("/super-admin/dashboard", { replace: true });
+      navigate("/super-admin/aujourdhui", { replace: true });
     }
   }, [isInitialized, isAuthenticated, navigate]);
 
@@ -38,7 +38,7 @@ const SuperAdminLogin = () => {
     try {
       const res = await login(identifiant.trim(), password);
       if (res.success) {
-        navigate("/super-admin/dashboard", { replace: true });
+        navigate("/super-admin/aujourdhui", { replace: true });
       } else {
         setError(res.message || "Connexion impossible");
       }

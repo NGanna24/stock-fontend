@@ -550,6 +550,11 @@ TRANSFERT: {
         `${BASE_URL}/api/entrepots/${id_entrepot}/transferts/en-attente/count`,
     PRODUITS_MAGASIN: (id_entrepot) =>
         `${BASE_URL}/api/entrepots/${id_entrepot}/transferts/produits-magasin`,
+    // Sens inverse : mon magasin -> un entrepôt
+    PRODUITS_A_ENVOYER: (id_entrepot) =>
+        `${BASE_URL}/api/entrepots/${id_entrepot}/transferts/produits-a-envoyer`,
+    VERS_ENTREPOT: (id_entrepot) =>
+        `${BASE_URL}/api/entrepots/${id_entrepot}/transferts/vers-entrepot`,
     APPROUVER: (id_entrepot, id_transfert) =>
         `${BASE_URL}/api/entrepots/${id_entrepot}/transferts/${id_transfert}/approuver`,
     REFUSER: (id_entrepot, id_transfert) =>
@@ -627,6 +632,8 @@ TRANSFERT: {
             JOURNAL: `${BASE_URL}/api/super-admin/suivi/journal`,
             SECURITE: `${BASE_URL}/api/super-admin/suivi/securite`,
             DEBLOQUER: (type, id) => `${BASE_URL}/api/super-admin/suivi/securite/debloquer/${type}/${id}`,
+            RECHERCHE: `${BASE_URL}/api/super-admin/suivi/recherche`,
+            EQUIPE: (id) => `${BASE_URL}/api/super-admin/suivi/patrons/${id}/equipe`,
         },
 
         // Réglages de la plateforme (maintenance, annonce, application mobile)
