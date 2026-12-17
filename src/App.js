@@ -65,6 +65,8 @@ import Depenses from "./pages/Depenses/Depenses";
 import Caisse from "./pages/Caisse/Caisse";
 import Journal from "./pages/Journal/Journal";
 import Relances from "./pages/Relances/Relances";
+import ProduitsDemandes from "./pages/ProduitsDemandes/ProduitsDemandes";
+import Rappels from "./pages/Rappels/Rappels";
 
 // ==================== COMPOSANTS UTILITAIRES ====================
 
@@ -260,6 +262,22 @@ function AppContent() {
                         element={
                             <ProtectedRouteByRole itemId="recettes">
                                 <Recettes />
+                            </ProtectedRouteByRole>
+                        }
+                    />
+                    <Route
+                        path="rappels"
+                        element={
+                            <ProtectedRouteByRole itemId="rappels">
+                                <Rappels />
+                            </ProtectedRouteByRole>
+                        }
+                    />
+                    <Route
+                        path="produits-demandes"
+                        element={
+                            <ProtectedRouteByRole itemId="produits-demandes">
+                                <ProduitsDemandes />
                             </ProtectedRouteByRole>
                         }
                     />

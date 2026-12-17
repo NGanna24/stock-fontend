@@ -9,7 +9,8 @@
 import { useEffect, useState } from "react";
 
 // Pages toujours ouvertes, quel que soit le rôle
-const TOUJOURS = ["dashboard", "parametres", "mon-profil"];
+// « produits-demandes » : tout le monde peut noter ce que les clients cherchent ; « rappels » : chacun les siens
+const TOUJOURS = ["dashboard", "parametres", "mon-profil", "produits-demandes", "rappels"];
 
 export const ROLE_PERMISSIONS = {
     admin: ["*"],

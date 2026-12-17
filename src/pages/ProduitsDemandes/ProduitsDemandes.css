@@ -1,0 +1,95 @@
+/* pages/ProduitsDemandes : le cahier des produits demandés */
+
+.pd [data-r="all"]       { --c: var(--s-all); }
+.pd [data-r="attente"]   { --c: #b45309; }
+.pd [data-r="commandee"] { --c: var(--miyo-info); }
+.pd [data-r="arrivee"]   { --c: #C2410C; }
+.pd [data-r="sans"]      { --c: var(--miyo-text-muted); }
+
+.pd-info {
+  display: flex; align-items: flex-start; gap: 8px;
+  margin: 0 0 14px; padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--signal-soft); color: var(--signal-edge);
+  font-size: 13.5px;
+}
+.pd-info svg { flex: none; margin-top: 2px; }
+.pd-info .vt-link { font-weight: 600; }
+
+.pd-search { flex: 1 1 260px; max-width: 420px; }
+.pd-search .vt-search-input { padding-left: 12px; padding-right: 36px; }
+.pd-histo { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--ink-2); cursor: pointer; }
+.pd-histo input { width: 15px; height: 15px; accent-color: #C2410C; }
+
+.pd-table { min-width: 760px; }
+.pd-table th:nth-child(2) { width: 14%; }
+.pd-table th:nth-child(3) { width: 13%; }
+.pd-table th:nth-child(4) { width: 10%; }
+.pd-table th:nth-child(5) { width: 16%; }
+.pd-table th:nth-child(6) { width: 210px; }
+.pd-ligne { cursor: pointer; }
+.pd-ligne:hover td { background: var(--sunken); }
+.pd-table td { vertical-align: middle; }
+
+/* État (pastille) */
+.pd-etat {
+  display: inline-flex; align-items: center;
+  padding: 2px 9px; border-radius: var(--radius-full);
+  font-size: 12.5px; font-weight: 600; white-space: nowrap;
+}
+.pd-etat[data-r="attente"]    { background: #fef3c7; color: #b45309; }
+.pd-etat[data-r="commandee"]  { background: var(--miyo-info-soft, #e0f2fe); color: var(--miyo-info, #0369a1); }
+.pd-etat[data-r="arrivee"]    { background: #ffedd5; color: #C2410C; }
+.pd-etat[data-r="servie"]     { background: var(--sunken); color: var(--ink-2); }
+.pd-etat[data-r="abandonnee"] { background: var(--sunken); color: var(--ink-3); font-weight: 500; }
+
+/* Détail */
+.pd-facts { margin-bottom: 14px; }
+.pd-actions-groupe { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.pd-aide { margin: 4px 0 8px; font-size: 12.5px; color: var(--ink-3); line-height: 1.45; }
+
+.pd-rattacher { margin: 0 0 18px; padding: 12px 14px; border: 1px dashed var(--line-strong); border-radius: var(--radius); }
+.pd-rattacher .vt-input { width: 100%; }
+.pd-choix { list-style: none; margin: 8px 0 0; padding: 0; counter-reset: choix; }
+.pd-choix li { counter-increment: choix; display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); }
+.pd-choix li::before { content: counter(choix); width: 18px; text-align: right; font-size: 12px; color: var(--ink-3); }
+.pd-choix li .np { flex: 1; }
+
+.pd-demandes { list-style: none; margin: 0; padding: 0; counter-reset: dem; }
+.pd-demandes > li {
+  counter-increment: dem;
+  display: flex; align-items: flex-start; gap: 12px;
+  padding: 12px 0; border-top: 1px solid var(--line);
+}
+.pd-demandes > li::before { content: counter(dem); width: 18px; flex: none; text-align: right; font-size: 12px; color: var(--ink-3); padding-top: 2px; }
+.pd-demandes > li.is-fermee .pd-dem-corps { opacity: .6; }
+.pd-dem-corps { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.pd-dem-haut { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.pd-dem-haut strong { font-size: 14px; color: var(--ink); }
+.pd-dem-haut .vt-num { font-size: 13px; color: var(--ink-2); }
+.pd-dem-sous { font-size: 12.5px; color: var(--ink-3); }
+.pd-dem-note { font-size: 13px; color: var(--ink-2); font-style: italic; overflow-wrap: anywhere; }
+.pd-dem-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; flex: none; }
+.pd-dem-actions a.vt-btn { text-decoration: none; }
+
+
+@media (max-width: 900px) {
+  .pd .vt-table .pd-col-hide { display: none; }
+}
+@media (max-width: 640px) {
+  .pd-table { min-width: 0; }
+  .pd .vt-table th, .pd .vt-table td { padding-left: 8px; padding-right: 8px; }
+  /* Téléphone : on touche la ligne pour ouvrir le détail (les actions y sont) */
+  .pd-table th:nth-child(6), .pd-table td:nth-child(6) { display: none; }
+  .pd-table th:nth-child(2) { width: 21%; }
+  .pd-table th:nth-child(5) { width: 29%; }
+  .pd-table .np-nom { overflow-wrap: break-word; }
+  .pd-table th:nth-child(2) { font-size: 0; }
+  .pd-table th:nth-child(2)::after { content: "Dem."; font-size: 11px; }
+  .pd-etat { white-space: normal; line-height: 1.3; }
+  .pd-table tbody td { height: auto; padding-top: 10px; padding-bottom: 10px; }
+  .pd-search { max-width: none; }
+  .pd-demandes > li { flex-wrap: wrap; }
+  .pd-dem-actions { width: 100%; }
+}
+.pd-toast-action { margin-left: 6px; flex: none; }

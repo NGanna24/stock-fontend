@@ -237,6 +237,32 @@ export const API_URL = {
         CLIENT: `${BASE_URL}/api/relances/client`,
     },
 
+    // ==================== RAPPELS (tâches à ne pas oublier) ====================
+    RAPPELS: {
+        LISTE: `${BASE_URL}/api/rappels`,
+        COMPTE: `${BASE_URL}/api/rappels/compte`,
+        PERSONNES: `${BASE_URL}/api/rappels/personnes`,
+        UN: (id) => `${BASE_URL}/api/rappels/${id}`,
+        FAIT: (id) => `${BASE_URL}/api/rappels/${id}/fait`,
+        REPORTER: (id) => `${BASE_URL}/api/rappels/${id}/reporter`,
+    },
+
+    // ==================== BROUILLONS DE COMMANDE FOURNISSEUR ====================
+    BROUILLONS_COMMANDE: {
+        LISTE: `${BASE_URL}/api/brouillons-commande`,
+        UN: (id) => `${BASE_URL}/api/brouillons-commande/${id}`,
+    },
+
+    // ==================== PRODUITS DEMANDÉS PAR LES CLIENTS ====================
+    DEMANDES_PRODUITS: {
+        LISTE: `${BASE_URL}/api/demandes-produits`,
+        COMPTE: `${BASE_URL}/api/demandes-produits/compte`,
+        STATUT: `${BASE_URL}/api/demandes-produits/statut`,
+        ASSOCIER: `${BASE_URL}/api/demandes-produits/associer`,
+        COMMANDER: `${BASE_URL}/api/demandes-produits/commander`,
+        UNE: (id) => `${BASE_URL}/api/demandes-produits/${id}`,
+    },
+
     // ==================== URLS JOURNAL D'ACTIVITÉ (admin) ====================
     JOURNAL: {
         LISTE: `${BASE_URL}/api/journal`,

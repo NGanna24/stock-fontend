@@ -7,12 +7,13 @@ import AlerteService from "../../../services/alerteService";
 import MagasinService from "../../../services/magasinService";
 import SearchService from "../../../services/searchService";
 import ConfirmModal from "../../ConfirmModal/ConfirmModal";
+import ModalDemande from "../../DemandeProduit/ModalDemande";
 import { MENU_CONFIG, findMenuEntry } from "../Sidebar/Sidebar";
 
 import {
   Search, Bell, Moon, Sun, Settings, LayoutDashboard, TriangleAlert, ChevronDown,
   LogOut, User, Package, Receipt, ShoppingCart, ShoppingBasket, Truck, Users, Loader, X,
-  ArrowRight, Menu,
+  ArrowRight, Menu, NotebookPen,
 } from "lucide-react";
 
 const isLocal =
@@ -77,7 +78,18 @@ const SEARCH_SECTIONS = [
 ];
 
 const Header = () => {
-  const { user, logout } = useUser();
+  const { user, logout, token } = useUser();
+  // « Noter une demande » : un client cherche un produit qu'on n'a pas (depuis n'importe quelle page)
+  const [noterDemande, setNoterDemande] = useState(false);
+  const [demandeMsg, setDemandeMsg] = useState(null);
+  const demandeTimer = useRef(null);
+  useEffect(() => () => clearTimeout(demandeTimer.current), []);
+  const demandeNotee = (message) => {
+    setNoterDemande(false);
+    setDemandeMsg(message);
+    clearTimeout(demandeTimer.current);
+    demandeTimer.current = setTimeout(() => setDemandeMsg(null), 4500);
+  };
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -472,6 +484,15 @@ const Header = () => {
         {/* Actions */}
         <div className="hd-actions">
           <button
+            className="hd-btn"
+            onClick={() => setNoterDemande(true)}
+            title="Noter une demande : un client cherche un produit que vous n'avez pas"
+            aria-label="Noter un produit demandé par un client"
+          >
+            <NotebookPen size={20} />
+          </button>
+
+          <button
             className={`hd-btn ${alertesCount > 0 ? "has-alert" : ""}`}
             onClick={() => navigate(`/${userSlug}/alertes`)}
             title={`${alertesCount} alerte(s) de stock`}
@@ -555,6 +576,19 @@ const Header = () => {
         cancelLabel="Annuler"
         loading={loggingOut}
       />
+
+      {noterDemande && (
+        <ModalDemande token={token} onClose={() => setNoterDemande(false)} onNotee={demandeNotee} />
+      )}
+      {demandeMsg && (
+        <div className="vt">
+          <div className="vt-toast" data-type="success" role="status" aria-live="polite">
+            <span className="vt-toast-bar" />
+            <span className="vt-toast-msg">{demandeMsg}</span>
+            <button type="button" className="vt-iconbtn vt-iconbtn--sm" onClick={() => setDemandeMsg(null)} aria-label="Fermer"><X size={14} /></button>
+          </div>
+        </div>
+      )}
     </>
   );
 };

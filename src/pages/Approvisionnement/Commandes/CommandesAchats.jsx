@@ -5,9 +5,10 @@ import {
   Plus, Search, Edit, Trash2, Eye, ChevronLeft, ChevronRight, Download, X, Check,
   RefreshCw, Grid, List, ShoppingBasket, Package, Calendar, AlertCircle, CheckCircle,
   Ban, FileText, Building, Phone, Mail, MapPin, ChevronDown, Loader, MoreVertical,
-  AlertTriangle, Box, Clock, Send, PackageCheck, Warehouse, Store
+  AlertTriangle, Box, Clock, Send, PackageCheck, Warehouse, Store, FilePen
 } from "lucide-react";
 import CommandeAchatService from "../../../services/commandeAchatService";
+import BrouillonCommandeService from "../../../services/brouillonCommandeService";
 import FournisseurService from "../../../services/fournisseurService";
 import ProduitService from "../../../services/produitService";
 import UniteVenteService from "../../../services/uniteVenteService";
@@ -32,6 +33,18 @@ const STATUTS = {
   partiellement_recue: { label: "Partiellement reçue", plural: "Partielles", tone: "partial", icon: PackageCheck },
   recue: { label: "Reçue", plural: "Reçues", tone: "received", icon: CheckCircle },
   annulee: { label: "Annulée", plural: "Annulées", tone: "cancelled", icon: Ban },
+};
+
+// « à l'instant », « il y a 5 min », « aujourd'hui à 14:02 », « le 12/12 à 09:30 »
+const quandBrouillon = (d) => {
+  const x = new Date(d);
+  if (isNaN(x)) return "";
+  const min = Math.round((Date.now() - x.getTime()) / 60000);
+  const hh = `${String(x.getHours()).padStart(2, "0")}:${String(x.getMinutes()).padStart(2, "0")}`;
+  if (min < 1) return "à l'instant";
+  if (min < 60) return `il y a ${min} min`;
+  if (new Date().toDateString() === x.toDateString()) return `aujourd'hui à ${hh}`;
+  return `le ${String(x.getDate()).padStart(2, "0")}/${String(x.getMonth() + 1).padStart(2, "0")} à ${hh}`;
 };
 
 // Valeur venant de l'API (conserve le comportement d'origine)
@@ -260,6 +273,15 @@ const CommandesAchat = () => {
 
   // ---------- Formulaire ----------
   const [formData, setFormData] = useState({ id_fournisseur: "", date_commande: "", lignes: [] });
+
+  // Brouillons : la commande en cours de saisie est gardée sur le serveur (toute seule),
+  // pour être reprise plus tard ici ou sur le téléphone. Rien n'est commandé avant validation.
+  const [brouillons, setBrouillons] = useState([]);
+  const [showBrouillons, setShowBrouillons] = useState(false);
+  const [brouillonEtat, setBrouillonEtat] = useState(""); // "" | "enregistrement" | "enregistre" | "erreur"
+  const brouillonRef = useRef(null);      // id du brouillon de la commande ouverte
+  const brouillonFile = useRef(Promise.resolve());
+  const brouillonSale = useRef(false);    // des changements pas encore gardés
   const [ligneForm, setLigneForm] = useState(EMPTY_LIGNE);
   const [unitesVente, setUnitesVente] = useState([]);
   const [selectedUnite, setSelectedUnite] = useState(null);
@@ -357,6 +379,60 @@ const CommandesAchat = () => {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scopeKey]);
+
+  /* ---------- Brouillons ---------- */
+  const loadBrouillons = async () => {
+    if (!token) return;
+    try {
+      // Tous les brouillons (magasin et entrepôts) : la reprise bascule sur le bon onglet
+      const r = await BrouillonCommandeService.liste(token);
+      setBrouillons(Array.isArray(r.data) ? r.data : []);
+    } catch { /* la liste des brouillons n'est pas indispensable */ }
+  };
+  useEffect(() => { loadBrouillons(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [token]);
+  const nomDestination = (d) => {
+    if (!d || d === "magasin") return "Magasin";
+    const e = destinations.find((x) => `e:${x.id_entrepot}` === d);
+    return e ? `Entrepôt ${e.nom}` : "Entrepôt";
+  };
+
+  // Garde la commande en cours (dans l'ordre : jamais deux enregistrements en même temps)
+  const sauverBrouillon = () => {
+    brouillonFile.current = brouillonFile.current.then(async () => {
+      if (!brouillonSale.current) return;
+      brouillonSale.current = false;
+      const vide = !formData.id_fournisseur && formData.lignes.length === 0;
+      try {
+        if (vide) {
+          if (brouillonRef.current) {
+            await BrouillonCommandeService.supprimer(token, brouillonRef.current);
+            brouillonRef.current = null;
+          }
+          setBrouillonEtat("");
+          return;
+        }
+        setBrouillonEtat("enregistrement");
+        const r = await BrouillonCommandeService.enregistrer(token, brouillonRef.current, { destination: scopeKey, contenu: formData });
+        brouillonRef.current = r?.data?.id_brouillon || brouillonRef.current;
+        setBrouillonEtat("enregistre");
+      } catch {
+        brouillonSale.current = true;
+        setBrouillonEtat("erreur");
+      }
+    });
+    return brouillonFile.current;
+  };
+
+  // Enregistrement tout seul, une seconde après le dernier changement (nouvelle commande seulement)
+  const premierRendu = useRef(true);
+  useEffect(() => {
+    if (!showModal || editingCommande) return undefined;
+    if (premierRendu.current) { premierRendu.current = false; return undefined; }
+    brouillonSale.current = true;
+    const t = setTimeout(sauverBrouillon, 1000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formData]);
 
   /* ---------- Menu d'actions : fermeture ---------- */
   useEffect(() => {
@@ -676,16 +752,66 @@ const CommandesAchat = () => {
     if (saving) return;
     setShowModal(false);
     setModalError(null);
+    if (!editingCommande) {
+      sauverBrouillon().then(() => {
+        if (brouillonRef.current) showNotification("Brouillon gardé : reprenez-le avec « Nouvelle commande »", "info");
+        loadBrouillons();
+      });
+    }
   };
 
   const handleAdd = () => {
+    if (brouillons.length) return setShowBrouillons(true);
+    nouvelleVide();
+  };
+
+  // Prépare le formulaire ; « contenu » vient d'un brouillon repris
+  const ouvrirFormulaire = (contenu = null, idBrouillon = null) => {
+    brouillonRef.current = idBrouillon;
+    brouillonSale.current = false;
+    premierRendu.current = true;
+    setBrouillonEtat(idBrouillon ? "enregistre" : "");
+    setShowBrouillons(false);
     setEditingCommande(null);
-    setFormData({ id_fournisseur: "", date_commande: getTodayISO(), lignes: [] });
-    setFournisseurSearch("");
+    const idF = contenu?.id_fournisseur ? String(contenu.id_fournisseur) : "";
+    setFormData({
+      id_fournisseur: idF,
+      date_commande: contenu?.date_commande || getTodayISO(),
+      lignes: Array.isArray(contenu?.lignes) ? contenu.lignes : [],
+    });
+    const f = idF ? fournisseurs.find((x) => String(x.id_fournisseur) === idF) : null;
+    setFournisseurSearch(f ? f.nom : "");
     setProduitSearch("");
     resetLigneForm();
     setModalError(null);
     setShowModal(true);
+  };
+
+  const reprendreBrouillon = async (b) => {
+    try {
+      const r = await BrouillonCommandeService.detail(token, b.id_brouillon);
+      if (b.destination && b.destination !== scopeKey) setScopeKey(b.destination);
+      ouvrirFormulaire(r?.data?.contenu || null, b.id_brouillon);
+    } catch (e) {
+      showNotification(e.message || "Impossible de reprendre ce brouillon", "error");
+      loadBrouillons();
+    }
+  };
+
+  const supprimerBrouillon = async (b) => {
+    try {
+      await BrouillonCommandeService.supprimer(token, b.id_brouillon);
+      const reste = brouillons.filter((x) => x.id_brouillon !== b.id_brouillon);
+      setBrouillons(reste);
+      if (!reste.length) setShowBrouillons(false);
+      showNotification("Brouillon supprimé", "success");
+    } catch (e) {
+      showNotification(e.message || "Suppression impossible", "error");
+    }
+  };
+
+  const nouvelleVide = () => {
+    ouvrirFormulaire(null, null);
   };
 
   const handleEdit = async (commande) => {
@@ -776,6 +902,17 @@ const CommandesAchat = () => {
         : await CommandeAchatService.createCommande(token, data);
 
       if (response.success) {
+        // La commande est passée : son brouillon n'a plus lieu d'être
+        if (!editingCommande) {
+          brouillonSale.current = false;
+          await brouillonFile.current;
+          if (brouillonRef.current) {
+            try { await BrouillonCommandeService.supprimer(token, brouillonRef.current); } catch { /* déjà supprimé */ }
+            brouillonRef.current = null;
+          }
+          setBrouillonEtat("");
+          loadBrouillons();
+        }
         await loadCommandes();
         setShowModal(false);
         setEditingCommande(null);
@@ -1056,6 +1193,11 @@ const toggleSelect = (id) =>
             <RefreshCw size={17} className={loading ? "ca-spin" : ""} />
           </button>
           <button className="ca-btn ca-btn--ghost" onClick={handleExport}><Download size={17} /> Exporter</button>
+          {canManage && brouillons.length > 0 && (
+            <button className="ca-btn ca-btn--ghost" onClick={() => setShowBrouillons(true)}>
+              <FilePen size={17} /> Brouillons <span className="ca-brouillon-nb">{brouillons.length}</span>
+            </button>
+          )}
           {canManage && (
             <button className="ca-btn ca-btn--signal" onClick={handleAdd}><Plus size={18} /> Nouvelle commande</button>
           )}
@@ -1215,6 +1357,52 @@ const toggleSelect = (id) =>
         onCancel={(c) => setConfirm({ kind: "cancel", commande: c })}
         onDelete={(c) => setConfirm({ kind: "delete", commande: c })}
       />
+
+      {/* ============================================================
+          MODAL : BROUILLONS (reprendre une commande commencée)
+          ============================================================ */}
+      {showBrouillons && (
+        <div className="ca-overlay" role="dialog" aria-modal="true" aria-label="Brouillons de commande"
+             onClick={() => setShowBrouillons(false)}>
+          <div className="ca-detail ca-brouillons" onClick={(e) => e.stopPropagation()}>
+            <header className="ca-sheet-head">
+              <div className="ca-sheet-title">
+                <span className="ca-sheet-mark"><FilePen size={21} /></span>
+                <div>
+                  <h2>Commandes commencées</h2>
+                  <p>Reprenez une commande là où vous l'aviez laissée, ou commencez-en une nouvelle.</p>
+                </div>
+              </div>
+              <button className="ca-sheet-close" onClick={() => setShowBrouillons(false)} aria-label="Fermer"><X size={20} /></button>
+            </header>
+            <ol className="ca-brouillons-liste">
+              {brouillons.map((b) => (
+                <li key={b.id_brouillon}>
+                  <div className="ca-brouillons-corps">
+                    <strong>{b.fournisseur_nom || "Fournisseur pas encore choisi"}</strong>
+                    <span>
+                      {destinations.length > 0 ? `${nomDestination(b.destination)} · ` : ""}
+                      {b.nb_lignes} produit{b.nb_lignes > 1 ? "s" : ""}
+                      {b.montant > 0 ? ` · ${formatMontant(b.montant)}` : ""}
+                      {` · modifié ${quandBrouillon(b.date_maj)}`}
+                      {b.auteur ? ` par ${b.auteur}` : ""}
+                    </span>
+                  </div>
+                  <button className="ca-btn ca-btn--signal ca-btn--sm" onClick={() => reprendreBrouillon(b)}>Reprendre</button>
+                  <button className="ca-btn ca-btn--ghost ca-btn--icon ca-btn--sm" onClick={() => supprimerBrouillon(b)}
+                          title="Supprimer ce brouillon" aria-label={`Supprimer le brouillon ${b.fournisseur_nom || ""}`}>
+                    <Trash2 size={16} />
+                  </button>
+                </li>
+              ))}
+            </ol>
+            <footer className="ca-sheet-foot">
+              <button className="ca-btn ca-btn--ghost" onClick={() => setShowBrouillons(false)}>Fermer</button>
+              <button className="ca-btn ca-btn--signal" onClick={nouvelleVide}><Plus size={17} /> Nouvelle commande vide</button>
+            </footer>
+          </div>
+        </div>
+      )}
 
       {/* ============================================================
           MODAL : BON DE COMMANDE (création / édition)
@@ -1440,6 +1628,13 @@ const toggleSelect = (id) =>
               <div className="ca-foot-total">
                 <span>{formData.lignes.length} produit{formData.lignes.length > 1 ? "s" : ""}</span>
                 <strong>{totalCommande > 0 ? formatMontant(totalCommande) : "Prix à définir"}</strong>
+                {!editingCommande && brouillonEtat && (
+                  <small className={`ca-brouillon-etat ${brouillonEtat === "erreur" ? "is-erreur" : ""}`} role="status">
+                    {brouillonEtat === "enregistrement" ? "Brouillon : enregistrement…"
+                      : brouillonEtat === "erreur" ? "Brouillon non enregistré (réseau)"
+                        : "Brouillon gardé : vous pouvez fermer et reprendre plus tard"}
+                  </small>
+                )}
               </div>
               <button className="ca-btn ca-btn--ghost" onClick={closeForm} disabled={saving}>Annuler</button>
               <button

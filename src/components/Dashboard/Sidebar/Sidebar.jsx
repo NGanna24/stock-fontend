@@ -10,9 +10,11 @@ import {
   ClipboardList, Layers, AlertTriangle, CreditCard, BarChart3, TrendingUp, Banknote,
   Settings, PanelLeftClose, PanelLeftOpen, LogOut, Store, Ruler, Bot, User, Wallet, Calculator, History, BellRing,
   MapPin,
-  BookOpenCheck, ShieldCheck, X,
+  BookOpenCheck, ShieldCheck, X, NotebookPen, AlarmClock,
 } from "lucide-react";
 import ConfirmModal from "../../ConfirmModal/ConfirmModal";
+import DemandeProduitService, { EVENEMENT_DEMANDES } from "../../../services/demandeProduitService";
+import RappelService, { EVENEMENT_RAPPELS } from "../../../services/rappelService";
 import Avatar from '../../UI/Avatar';
 import "./Sidebar.css";
 
@@ -26,6 +28,7 @@ export const MENU_CONFIG = [
       { id: "dashboard", title: "Tableau de bord", icon: LayoutDashboard, path: "/dashboard" },
       { id: "assistantachat", title: "Assistant Achat", icon: Bot, path: "/assistant-achat" },
       { id: "alertes", title: "Alertes", icon: AlertTriangle, path: "/alertes", badge: "dynamic" },
+      { id: "rappels", title: "Rappels", icon: AlarmClock, path: "/rappels", badge: "rappels" },
     ],
   },
   {
@@ -60,6 +63,7 @@ export const MENU_CONFIG = [
     section: "Approvisionnement",
     icon: Truck,
     items: [
+      { id: "produits-demandes", title: "Produits demandés", icon: NotebookPen, path: "/produits-demandes", badge: "demandes" },
       { id: "fournisseurs", title: "Fournisseurs", icon: Truck, path: "/fournisseurs" },
       { id: "commandes-achat", title: "Commandes fournisseurs", icon: ShoppingBasket, path: "/commandes-achat" },
       { id: "receptions", title: "Réceptions", icon: PackageCheck, path: "/receptions" },
@@ -127,7 +131,7 @@ const MOBILE_QUERY = "(max-width: 768px)";
 const Sidebar = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { logout, user } = useUser();
+  const { logout, user, token } = useUser();
 
   const [collapsedPref, setCollapsedPref] = useState(() => {
     try { return localStorage.getItem(STORAGE_KEY) === "1"; } catch { return false; }
@@ -182,6 +186,34 @@ const Sidebar = () => {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [mobileOpen]);
+
+  // Produits demandés revenus en stock : clients à prévenir (rafraîchi toutes les 5 minutes)
+  const [aPrevenir, setAPrevenir] = useState(0);
+  useEffect(() => {
+    if (!token) return undefined;
+    let vivant = true;
+    const lire = () => DemandeProduitService.compte(token)
+      .then((r) => { if (vivant) setAPrevenir(Number(r?.data?.a_prevenir) || 0); })
+      .catch(() => {});
+    lire();
+    const t = setInterval(lire, 5 * 60 * 1000);
+    window.addEventListener(EVENEMENT_DEMANDES, lire);
+    return () => { vivant = false; clearInterval(t); window.removeEventListener(EVENEMENT_DEMANDES, lire); };
+  }, [token]);
+
+  // Rappels en retard ou prévus aujourd'hui (rafraîchi chaque minute)
+  const [rappelsDus, setRappelsDus] = useState(0);
+  useEffect(() => {
+    if (!token) return undefined;
+    let vivant = true;
+    const lire = () => RappelService.compte(token)
+      .then((r) => { if (vivant) setRappelsDus((Number(r?.data?.en_retard) || 0) + (Number(r?.data?.aujourdhui) || 0)); })
+      .catch(() => {});
+    lire();
+    const t = setInterval(lire, 60 * 1000);
+    window.addEventListener(EVENEMENT_RAPPELS, lire);
+    return () => { vivant = false; clearInterval(t); window.removeEventListener(EVENEMENT_RAPPELS, lire); };
+  }, [token]);
 
   // Compteur d'alertes : diffusé par le Header (évite un second appel réseau)
   useEffect(() => {
@@ -272,7 +304,8 @@ const Sidebar = () => {
     const Icon = item.icon;
     const isActive = activeItemId === item.id;
     const href = `/${userSlug}${item.path}`;
-    const showBadge = item.badge === "dynamic" && alertesCount > 0;
+    const nbBadge = item.badge === "dynamic" ? alertesCount : item.badge === "demandes" ? aPrevenir : item.badge === "rappels" ? rappelsDus : 0;
+    const showBadge = nbBadge > 0;
 
     return (
       <a
@@ -282,11 +315,11 @@ const Sidebar = () => {
         onClick={(e) => goTo(e, href)}
         aria-current={isActive ? "page" : undefined}
         aria-label={collapsed ? item.title : undefined}
-        {...tipHandlers(item.title + (showBadge ? ` (${alertesCount})` : ""))}
+        {...tipHandlers(item.title + (showBadge ? ` (${nbBadge}${item.badge === "demandes" ? " à prévenir" : item.badge === "rappels" ? " pour aujourd'hui" : ""})` : ""))}
       >
         <Icon size={19} className="sb-item-icon" />
         {!collapsed && <span className="sb-item-label">{item.title}</span>}
-        {showBadge && <span className="sb-badge">{alertesCount > 99 ? "99+" : alertesCount}</span>}
+        {showBadge && <span className="sb-badge">{nbBadge > 99 ? "99+" : nbBadge}</span>}
         {!collapsed && item.highlight && !isActive && <i className="sb-dot" style={{ background: item.highlight }} />}
       </a>
     );
