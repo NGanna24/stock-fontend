@@ -933,8 +933,17 @@ const Produits = () => {
         "Marque", "Modèle", "Unité", "Prix d'achat", "Prix de vente",
         "Stock", "Stock Min", "Stock Max", "Emplacement", "Rayon",
         "Étagère", "Statut", "Date de création",
+        "Pièces dans 1 carton", "Prix d'achat d'un carton", "Prix de vente d'un carton",
       ];
-      const lignes = visible.map((p) => [
+      // Le carton : l'unité de vente « Carton », sinon le plus grand conditionnement actif
+      const cartonDe = (p) => {
+        const us = (p.unites_vente || []).filter((u) => u && u.actif !== 0 && u.actif !== false && num(u.quantite_base) > 1);
+        const sa = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+        return us.find((u) => sa(u.nom) === "carton") || us.sort((a, b) => num(b.quantite_base) - num(a.quantite_base))[0] || null;
+      };
+      const lignes = visible.map((p) => {
+        const c = cartonDe(p);
+        return [
         p.id_produit, p.nom, p.description || "", p.fournisseur_nom || "", p.categorie_nom || "",
         p.marque_nom || "", p.modele_nom || "", p.unite_nom || "",
         Math.round(num(p.prix_achat)), Math.round(num(p.prix_vente)),
@@ -942,7 +951,11 @@ const Produits = () => {
         p.emplacement || "", p.rayon || "", p.etagere || "",
         p.statut === "rupture" ? "Rupture" : "Disponible",
         p.date_creation ? new Date(p.date_creation).toLocaleDateString("fr-FR") : "",
-      ]);
+        c ? Math.round(num(c.quantite_base)) : "",
+        c && num(c.prix_achat) > 0 ? Math.round(num(c.prix_achat)) : "",
+        c && num(c.prix_vente) > 0 ? Math.round(num(c.prix_vente)) : "",
+      ];
+      });
       const donnees = [entetes.join(","), ...lignes.map((l) => l.map(cel).join(","))].join("\n");
       const sousTitre = descriptionFiltres();
       await exporterCsvEnExcel({
