@@ -903,15 +903,53 @@ const Produits = () => {
     await reload();
   };
 
+  // L'export suit l'écran : recherche, filtres et boutons (Disponibles, Stock faible…)
+  const descriptionFiltres = () => {
+    const nomDe = (champ, id, cle) => {
+      const p = allProduits.find((x) => String(x[cle]) === String(id));
+      return p?.[champ] || "";
+    };
+    const f = appliedFilters;
+    const morceaux = [];
+    if (debouncedSearch.trim()) morceaux.push(`Recherche : « ${debouncedSearch.trim()} »`);
+    if (f.fournisseur) morceaux.push(`Fournisseur : ${nomDe("fournisseur_nom", f.fournisseur, "id_fournisseur")}`);
+    if (f.categorie) morceaux.push(`Catégorie : ${nomDe("categorie_nom", f.categorie, "id_categorie")}`);
+    if (f.marque) morceaux.push(`Marque : ${nomDe("marque_nom", f.marque, "id_marque")}`);
+    if (f.modele) morceaux.push(`Modèle : ${nomDe("modele_nom", f.modele, "id_modele")}`);
+    if (onlyLow) morceaux.push("Stock faible");
+    else if (onlySansPrix) morceaux.push("Sans prix");
+    else if (f.statut) morceaux.push(f.statut === "rupture" ? "En rupture" : "Disponibles");
+    if (f.stockMin !== "" || f.stockMax !== "") morceaux.push(`Stock ${f.stockMin !== "" ? `de ${f.stockMin} ` : ""}${f.stockMax !== "" ? `à ${f.stockMax}` : "et plus"}`.trim());
+    if (f.prixMin !== "" || f.prixMax !== "") morceaux.push(`Prix de vente ${f.prixMin !== "" ? `de ${Math.round(f.prixMin)} ` : ""}${f.prixMax !== "" ? `à ${Math.round(f.prixMax)}` : "et plus"} FCFA`.trim());
+    return morceaux.join("  ·  ");
+  };
+
   const handleExport = async () => {
     try {
-      const response = await ProduitService.exportProduits(token);
-      // Le serveur renvoie directement le CSV (texte) ; on accepte aussi { success, data }
-      const donnees = typeof response === "string" || response instanceof Blob ? response : response?.success ? response.data : null;
-      if (donnees) {
-        await exporterCsvEnExcel({ donnees, titre: 'Produits', fichier: `produits_${new Date().toISOString().split("T")[0]}.csv` });
-        showToast("success", "Export terminé");
-      } else showToast("error", response.message || "Export impossible");
+      if (!visible.length) return showToast("error", "Aucun produit à exporter avec ces filtres");
+      const cel = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const entetes = [
+        "ID", "Nom", "Description", "Fournisseur", "Catégorie",
+        "Marque", "Modèle", "Unité", "Prix d'achat", "Prix de vente",
+        "Stock", "Stock Min", "Stock Max", "Emplacement", "Rayon",
+        "Étagère", "Statut", "Date de création",
+      ];
+      const lignes = visible.map((p) => [
+        p.id_produit, p.nom, p.description || "", p.fournisseur_nom || "", p.categorie_nom || "",
+        p.marque_nom || "", p.modele_nom || "", p.unite_nom || "",
+        Math.round(num(p.prix_achat)), Math.round(num(p.prix_vente)),
+        num(p.quantite_stock), num(p.quantite_minimale), num(p.quantite_maximale),
+        p.emplacement || "", p.rayon || "", p.etagere || "",
+        p.statut === "rupture" ? "Rupture" : "Disponible",
+        p.date_creation ? new Date(p.date_creation).toLocaleDateString("fr-FR") : "",
+      ]);
+      const donnees = [entetes.join(","), ...lignes.map((l) => l.map(cel).join(","))].join("\n");
+      const sousTitre = descriptionFiltres();
+      await exporterCsvEnExcel({
+        donnees, titre: "Produits", sousTitre: sousTitre || undefined,
+        fichier: `produits${sousTitre ? "_filtre" : ""}_${new Date().toISOString().split("T")[0]}.csv`,
+      });
+      showToast("success", sousTitre ? `Export terminé : ${visible.length} produit${visible.length > 1 ? "s" : ""} filtré${visible.length > 1 ? "s" : ""}` : "Export terminé");
     } catch (err) {
       console.error("❌ Export error:", err);
       showToast("error", "Erreur lors de l'export");
